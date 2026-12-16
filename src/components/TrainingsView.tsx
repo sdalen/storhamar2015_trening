@@ -3,6 +3,7 @@ import { generateLines, setupAsText } from '../lines'
 import { createShareLink } from '../share'
 import type React from 'react'
 import type { AppData, LineMode, LineSetup, Player, Training } from '../types'
+import { JerseySheet } from './JerseySheet'
 import { LinesBoard } from './LinesBoard'
 import { Button, Card } from './ui'
 
@@ -193,6 +194,13 @@ function TrainingDetail({
         setup.goalies.length !== goalies.length || setup.goalies.some((id) => !goalieSet.has(id))
       return goaliesChanged || inSetup.size !== attending.size || [...attending].some((id) => !inSetup.has(id))
     })()
+
+  const printJerseys = () => {
+    const prev = document.title
+    document.title = `Drakter ${training.date}`
+    window.print()
+    document.title = prev
+  }
 
   const copyText = async () => {
     if (!setup) return
@@ -432,6 +440,7 @@ function TrainingDetail({
               <>
                 <Button onClick={() => setShowRatings((v) => !v)}>{showRatings ? 'Skjul nivå' : 'Vis nivå'}</Button>
                 <Button onClick={copyText}>{copied ? 'Kopiert ✓' : 'Kopier som tekst'}</Button>
+                <Button onClick={printJerseys}>🖨️ Drakter (PDF)</Button>
                 <Button variant="ghost" onClick={() => patch((t) => ({ ...t, lineSetup: undefined }))}>
                   Fjern
                 </Button>
@@ -443,6 +452,15 @@ function TrainingDetail({
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
               Oppmøte eller keepere er endret etter at lagene ble laget. Trykk «Del inn på nytt» for å oppdatere.
             </p>
+          )}
+
+          {setup && (
+            <JerseySheet
+              setup={setup}
+              playersById={playersById}
+              title={`Drakter – ${formatDate(training.date)}`}
+              note={training.note}
+            />
           )}
 
           {setup && (

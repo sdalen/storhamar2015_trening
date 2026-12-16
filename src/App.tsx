@@ -20,7 +20,7 @@ export default function App() {
   const [shared, setShared] = useState(hasSharedHash)
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen print:hidden">
       <header className="bg-blue-900 text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <h1 className="text-lg font-bold tracking-tight">🏒 Storhamar 2015</h1>
