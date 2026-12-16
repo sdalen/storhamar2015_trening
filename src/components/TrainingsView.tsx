@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { generateLines, setupAsText } from '../lines'
 import { createShareLink } from '../share'
-import type { AppData, LineMode, LineSetup, Training } from '../types'
+import type React from 'react'
+import type { AppData, LineMode, LineSetup, Player, Training } from '../types'
 import { LinesBoard } from './LinesBoard'
 import { Button, Card } from './ui'
 
@@ -34,7 +35,13 @@ export function TrainingsView({ data, update }: Props) {
   const training = data.trainings.find((t) => t.id === selectedId) ?? null
 
   const createTraining = () => {
-    const t: Training = { id: crypto.randomUUID(), date: today(), note: '', attendees: data.players.map((p) => p.id) }
+    const t: Training = {
+      id: crypto.randomUUID(),
+      date: today(),
+      note: '',
+      attendees: data.players.map((p) => p.id),
+      goalies: data.players.filter((p) => p.position === 'K').map((p) => p.id),
+    }
     update((d) => ({ ...d, trainings: [...d.trainings, t] }))
     setSelectedId(t.id)
   }
@@ -123,16 +130,54 @@ function TrainingDetail({
   const patch = (fn: (t: Training) => Training) =>
     update((d) => ({ ...d, trainings: d.trainings.map((t) => (t.id === training.id ? fn(t) : t)) }))
 
+  const goalies = (training.goalies ?? data.players.filter((p) => p.position === 'K').map((p) => p.id)).filter((id) =>
+    attending.has(id),
+  )
+  const goalieSet = new Set(goalies)
+  const [dragId, setDragId] = useState<string | null>(null)
+
   const toggle = (id: string) =>
     patch((t) => ({
       ...t,
       attendees: t.attendees.includes(id) ? t.attendees.filter((x) => x !== id) : [...t.attendees, id],
+      goalies: goalies.filter((x) => x !== id),
     }))
+
+  const setGoalie = (id: string, on: boolean) =>
+    patch((t) => ({
+      ...t,
+      attendees: t.attendees.includes(id) ? t.attendees : [...t.attendees, id],
+      goalies: on ? [...goalies.filter((x) => x !== id), id] : goalies.filter((x) => x !== id),
+    }))
+
+  const dragProps = (id: string) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.setData('text/plain', id)
+      e.dataTransfer.effectAllowed = 'move'
+      setDragId(id)
+    },
+    onDragEnd: () => setDragId(null),
+  })
+
+  const dropTo = (on: boolean) => ({
+    onDragOver: (e: React.DragEvent) => e.preventDefault(),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault()
+      const id = e.dataTransfer.getData('text/plain')
+      if (id && playersById.has(id)) setGoalie(id, on)
+      setDragId(null)
+    },
+  })
 
   const generate = (m: LineMode = mode, count: number = lineCount) => {
     setMode(m)
     setLineCount(count)
-    const att = training.attendees.map((id) => playersById.get(id)).filter((p) => p !== undefined)
+    // Keepere for denne treningen holdes utenfor inndelingen
+    const att = training.attendees
+      .map((id) => playersById.get(id))
+      .filter((p) => p !== undefined)
+      .map((p) => ({ ...p, position: goalieSet.has(p.id) ? 'K' : p.position === 'K' ? 'A' : p.position }) as Player)
     const setup = generateLines(att, skills, { mode: m, lineCount: count, basis, usePositions })
     patch((t) => ({ ...t, lineSetup: setup }))
   }
@@ -144,7 +189,9 @@ function TrainingDetail({
     setup &&
     (() => {
       const inSetup = new Set([...setup.goalies, ...setup.lines.flatMap((l) => [...l.forwards, ...l.backs])])
-      return inSetup.size !== attending.size || [...attending].some((id) => !inSetup.has(id))
+      const goaliesChanged =
+        setup.goalies.length !== goalies.length || setup.goalies.some((id) => !goalieSet.has(id))
+      return goaliesChanged || inSetup.size !== attending.size || [...attending].some((id) => !inSetup.has(id))
     })()
 
   const copyText = async () => {
@@ -208,19 +255,29 @@ function TrainingDetail({
         actions={
           <>
             <Button onClick={() => patch((t) => ({ ...t, attendees: players.map((p) => p.id) }))}>Alle</Button>
-            <Button onClick={() => patch((t) => ({ ...t, attendees: [] }))}>Ingen</Button>
+            <Button onClick={() => patch((t) => ({ ...t, attendees: [], goalies: [] }))}>Ingen</Button>
           </>
         }
       >
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-          {players.map((p) => {
+        <div
+          className={`grid grid-cols-2 gap-1.5 rounded-lg sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 ${
+            dragId && goalieSet.has(dragId) ? 'outline-2 outline-offset-4 outline-blue-300 outline-dashed' : ''
+          }`}
+          {...dropTo(false)}
+        >
+          {players
+            .filter((p) => !goalieSet.has(p.id))
+            .map((p) => {
             const on = attending.has(p.id)
             return (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => toggle(p.id)}
-                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
+                {...dragProps(p.id)}
+                className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
+                  dragId === p.id ? 'opacity-40 ' : ''
+                }${
                   on
                     ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-900'
                     : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400'
@@ -234,10 +291,59 @@ function TrainingDetail({
                   {on && '✓'}
                 </span>
                 <span className="truncate">{p.name}</span>
-                {p.position === 'K' && <span className="ml-auto text-xs text-amber-600">K</span>}
               </button>
             )
           })}
+        </div>
+
+        <div
+          className={`mt-4 rounded-xl border-2 border-dashed p-3 transition ${
+            dragId && !goalieSet.has(dragId) ? 'border-amber-400 bg-amber-100' : 'border-amber-200 bg-amber-50'
+          }`}
+          {...dropTo(true)}
+        >
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-amber-900">🥅 Keeper ({goalies.length})</h3>
+            <select
+              className="rounded-md border border-amber-300 bg-white px-2 py-1 text-sm"
+              value=""
+              onChange={(e) => e.target.value && setGoalie(e.target.value, true)}
+            >
+              <option value="">+ Velg keeper…</option>
+              {players
+                .filter((p) => attending.has(p.id) && !goalieSet.has(p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+          {goalies.length === 0 ? (
+            <p className="text-xs text-amber-800/70">Dra spillere hit (eller velg i lista). Keepere deles ikke inn i lag.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {goalies.map((id) => (
+                <span
+                  key={id}
+                  {...dragProps(id)}
+                  className={`flex cursor-grab items-center gap-1.5 rounded-lg border border-amber-400 bg-white py-1.5 pr-1.5 pl-2.5 text-sm font-medium ${
+                    dragId === id ? 'opacity-40' : ''
+                  }`}
+                >
+                  {playersById.get(id)?.name ?? '?'}
+                  <button
+                    type="button"
+                    aria-label="Fjern som keeper"
+                    className="rounded px-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                    onClick={() => setGoalie(id, false)}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </Card>
 
@@ -335,7 +441,7 @@ function TrainingDetail({
 
           {outOfSync && (
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
-              Oppmøtet er endret etter at lagene ble laget. Trykk «Del inn på nytt» for å oppdatere.
+              Oppmøte eller keepere er endret etter at lagene ble laget. Trykk «Del inn på nytt» for å oppdatere.
             </p>
           )}
 

@@ -57,6 +57,8 @@ export interface Training {
   date: string
   note: string
   attendees: string[]
+  /** Spillere som står i mål denne treningen – deles ikke inn i lag */
+  goalies?: string[]
   lineSetup?: LineSetup
 }
 
