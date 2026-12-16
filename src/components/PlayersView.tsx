@@ -88,49 +88,67 @@ export function PlayersView({ data, update }: Props) {
           </Button>
         </div>
 
-        <ul className="divide-y divide-slate-100">
-          {players.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
-              <input
-                className="w-36 rounded-md border border-transparent px-2 py-1 font-medium hover:border-slate-200 focus:border-blue-500 focus:outline-none"
-                value={p.name}
-                onChange={(e) => patchPlayer(p.id, (x) => ({ ...x, name: e.target.value }))}
-              />
-              <select
-                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-                value={p.position}
-                onChange={(e) => patchPlayer(p.id, (x) => ({ ...x, position: e.target.value as Position }))}
-              >
-                {(Object.keys(POSITION_LABELS) as Position[]).map((pos) => (
-                  <option key={pos} value={pos}>
-                    {POSITION_LABELS[pos]}
-                  </option>
-                ))}
-              </select>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                <th className="px-2 py-2">Spiller</th>
+                <th className="px-2 py-2">Posisjon</th>
                 {skills.map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 text-sm text-slate-600">
-                    <span className="w-28 truncate">{s.name}</span>
-                    <RatingPicker
-                      value={p.ratings[s.id] ?? DEFAULT_RATING}
-                      onChange={(v) => patchPlayer(p.id, (x) => ({ ...x, ratings: { ...x.ratings, [s.id]: v } }))}
-                    />
-                  </label>
+                  <th key={s.id} className="px-2 py-2 text-center whitespace-nowrap">
+                    {s.name}
+                  </th>
                 ))}
-              </div>
-              <div className="ml-auto flex items-center gap-3">
-                {multiSkill && (
-                  <span className="flex items-center gap-1 text-xs text-slate-500">
-                    Snitt <RatingBadge value={playerRating(p, 'avg', skills)} />
-                  </span>
-                )}
-                <Button variant="ghost" aria-label={`Slett ${p.name}`} onClick={() => removePlayer(p)}>
-                  ✕
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+                {multiSkill && <th className="px-2 py-2 text-center">Snitt</th>}
+                <th />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {players.map((p) => (
+                <tr key={p.id}>
+                  <td className="py-2 pr-2">
+                    <input
+                      className="w-36 rounded-md border border-transparent px-2 py-1 text-base font-medium hover:border-slate-200 focus:border-blue-500 focus:outline-none"
+                      value={p.name}
+                      onChange={(e) => patchPlayer(p.id, (x) => ({ ...x, name: e.target.value }))}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <select
+                      className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                      value={p.position}
+                      onChange={(e) => patchPlayer(p.id, (x) => ({ ...x, position: e.target.value as Position }))}
+                    >
+                      {(Object.keys(POSITION_LABELS) as Position[]).map((pos) => (
+                        <option key={pos} value={pos}>
+                          {POSITION_LABELS[pos]}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  {skills.map((s) => (
+                    <td key={s.id} className="px-2 py-2 text-center">
+                      <RatingPicker
+                        value={p.ratings[s.id] ?? DEFAULT_RATING}
+                        onChange={(v) => patchPlayer(p.id, (x) => ({ ...x, ratings: { ...x.ratings, [s.id]: v } }))}
+                      />
+                    </td>
+                  ))}
+                  {multiSkill && (
+                    <td className="px-2 py-2 text-center">
+                      <RatingBadge value={Math.round(playerRating(p, 'avg', skills) * 10) / 10} />
+                    </td>
+                  )}
+                  <td className="py-2 pl-2 text-right">
+                    <Button variant="ghost" aria-label={`Slett ${p.name}`} onClick={() => removePlayer(p)}>
+                      ✕
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   )
