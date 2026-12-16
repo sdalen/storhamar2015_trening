@@ -54,7 +54,7 @@ export function createSeed(): AppData {
   }))
   return {
     version: 1,
-    skills: [{ id: GENERAL_SKILL_ID, name: 'Generelt nivå' }],
+    skills: [{ id: GENERAL_SKILL_ID, name: 'Spillferdigheter' }],
     players,
     trainings: [],
   }

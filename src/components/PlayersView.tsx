@@ -110,7 +110,7 @@ export function PlayersView({ data, update }: Props) {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {skills.map((s) => (
                   <label key={s.id} className="flex items-center gap-2 text-sm text-slate-600">
-                    {multiSkill && <span className="w-24 truncate">{s.name}</span>}
+                    <span className="w-28 truncate">{s.name}</span>
                     <RatingPicker
                       value={p.ratings[s.id] ?? DEFAULT_RATING}
                       onChange={(v) => patchPlayer(p.id, (x) => ({ ...x, ratings: { ...x.ratings, [s.id]: v } }))}

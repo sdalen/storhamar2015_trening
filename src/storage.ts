@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { createSeed } from './seed'
+import { createSeed, GENERAL_SKILL_ID } from './seed'
 import type { AppData } from './types'
 
 const STORAGE_KEY = 'sil2015-hockey-v1'
@@ -15,7 +15,13 @@ function load(): AppData {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (raw) {
       const parsed: unknown = JSON.parse(raw)
-      if (isAppData(parsed)) return parsed
+      if (isAppData(parsed)) {
+        // Migrering: gammelt navn på første ferdighet
+        parsed.skills = parsed.skills.map((s) =>
+          s.id === GENERAL_SKILL_ID && s.name === 'Generelt nivå' ? { ...s, name: 'Spillferdigheter' } : s,
+        )
+        return parsed
+      }
     }
   } catch {
     // korrupt lagring – start på nytt
