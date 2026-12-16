@@ -1,0 +1,70 @@
+/** F = forward, B = back, K = keeper, A = kan spille alt (fleksibel) */
+export type Position = 'F' | 'B' | 'K' | 'A'
+
+export const POSITION_LABELS: Record<Position, string> = {
+  A: 'Alle',
+  F: 'Forward',
+  B: 'Back',
+  K: 'Keeper',
+}
+
+export interface Skill {
+  id: string
+  name: string
+}
+
+export interface Player {
+  id: string
+  name: string
+  position: Position
+  /** skillId -> 1..10 */
+  ratings: Record<string, number>
+}
+
+export type LineMode = 'balanced' | 'level' | 'random'
+
+export interface Line {
+  forwards: string[]
+  backs: string[]
+}
+
+export type TeamColor = 'gul' | 'bla' | 'hvit' | 'svart'
+
+export const TEAM_COLORS: Record<TeamColor, { label: string; header: string }> = {
+  gul: { label: 'Gul', header: 'bg-yellow-300 text-yellow-950' },
+  bla: { label: 'Blå', header: 'bg-blue-600 text-white' },
+  hvit: { label: 'Hvit', header: 'bg-white text-slate-900 border-b border-slate-200' },
+  svart: { label: 'Svart', header: 'bg-slate-900 text-white' },
+}
+
+export interface LineSetup {
+  mode: LineMode
+  /** Fargen på hvert lag (samme indeks som lines). */
+  colors?: (TeamColor | null)[]
+  /** Nivådelt: antall nivåer. Lag 2k og 2k+1 møtes på nivå k+1. */
+  levels?: number
+  lineCount: number
+  /** skill-id, eller 'avg' for snitt av alle ferdigheter */
+  basis: string
+  usePositions: boolean
+  lines: Line[]
+  goalies: string[]
+  createdAt: string
+}
+
+export interface Training {
+  id: string
+  date: string
+  note: string
+  attendees: string[]
+  lineSetup?: LineSetup
+}
+
+export interface AppData {
+  version: 1
+  skills: Skill[]
+  players: Player[]
+  trainings: Training[]
+}
+
+export const DEFAULT_RATING = 5

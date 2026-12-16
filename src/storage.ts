@@ -1,0 +1,36 @@
+import { useCallback, useEffect, useState } from 'react'
+import { createSeed } from './seed'
+import type { AppData } from './types'
+
+const STORAGE_KEY = 'sil2015-hockey-v1'
+
+export function isAppData(value: unknown): value is AppData {
+  if (!value || typeof value !== 'object') return false
+  const v = value as Partial<AppData>
+  return v.version === 1 && Array.isArray(v.skills) && Array.isArray(v.players) && Array.isArray(v.trainings)
+}
+
+function load(): AppData {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw)
+      if (isAppData(parsed)) return parsed
+    }
+  } catch {
+    // korrupt lagring – start på nytt
+  }
+  return createSeed()
+}
+
+export function useAppData() {
+  const [data, setData] = useState<AppData>(load)
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  }, [data])
+
+  const update = useCallback((fn: (d: AppData) => AppData) => setData((d) => fn(d)), [])
+
+  return [data, update, setData] as const
+}
