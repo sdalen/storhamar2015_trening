@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { generateLines, orderUnansweredLast, setupAsText } from '../lines'
+import { generateLines, impossibleRules, orderUnansweredLast, setupAsText } from '../lines'
 import { createShareLink } from '../share'
 import type React from 'react'
 import type { AppData, LineMode, LineSetup, Player, StaffRole, Training } from '../types'
 import { STAFF_ROLES } from '../types'
 import { JerseySheet } from './JerseySheet'
 import { LinesBoard } from './LinesBoard'
+import { RulesPanel } from './RulesPanel'
 import { SectionNav } from './SectionNav'
 import { Button, Card, Jersey, Label, Note, Segmented } from './ui'
 import { INPUT } from './theme'
@@ -406,6 +407,8 @@ function TrainingDetail({
       }
     })
 
+  const skaterIds = new Set(training.attendees.filter((id) => !goalieSet.has(id)))
+
   const generate = (m: LineMode = mode, count: number = lineCount) => {
     setMode(m)
     setLineCount(count)
@@ -425,6 +428,13 @@ function TrainingDetail({
       lineCount: count,
       basis,
       usePositions,
+      rules: (() => {
+        if (m === 'match') return []
+        const active = (training.rules ?? []).filter((r) => r.active !== false)
+        const teams = m === 'level' ? count * 2 : count
+        const bad = impossibleRules(active, skaterIds, teams, skaterIds.size, (id) => playersById.get(id)?.name ?? '?')
+        return active.filter((r) => !bad.has(r.id))
+      })(),
     })
     patch((t) => ({ ...t, lineSetup: setup }))
   }
@@ -708,6 +718,15 @@ function TrainingDetail({
                 : `≈ ${Math.round((attending.size / (mode === 'level' ? lineCount * 2 : lineCount)) * 10) / 10} per lag`}
             </span>
           </div>
+
+          <RulesPanel
+            players={data.players}
+            rules={training.rules ?? []}
+            setRules={(fn) => patch((t) => ({ ...t, rules: fn(t.rules ?? []) }))}
+            skaterIds={skaterIds}
+            setup={setup}
+            teamCount={mode === 'match' ? null : mode === 'level' ? lineCount * 2 : lineCount}
+          />
 
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={() => generate()} disabled={attending.size === 0}>

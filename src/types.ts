@@ -97,7 +97,20 @@ export interface Training {
   staffComing?: string[]
   /** Trenere/støtteapparat som ikke har svart */
   staffUnanswered?: string[]
+  /** Regler for hvem som skal / ikke skal være på lag sammen – gjelder bare denne treningen */
+  rules?: TeamRule[]
   lineSetup?: LineSetup
+}
+
+/** «Sammen»: alle på samme lag. «Ikke sammen»: på hvert sitt lag. */
+export type RuleKind = 'together' | 'apart'
+
+export interface TeamRule {
+  id: string
+  kind: RuleKind
+  players: string[]
+  /** Av = regelen ignoreres ved deling. Standard på. */
+  active?: boolean
 }
 
 export interface AppData {

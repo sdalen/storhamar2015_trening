@@ -1,4 +1,4 @@
-import type { Line, LineMode, LineSetup, MatchTeam, Player, Skill, TeamColor } from './types'
+import type { Line, LineMode, LineSetup, MatchTeam, Player, Skill, TeamColor, TeamRule } from './types'
 import { DEFAULT_RATING, TEAM_COLORS } from './types'
 
 export function playerRating(p: Player, basis: string, skills: Skill[]): number {
@@ -123,6 +123,147 @@ export interface GenerateOptions {
   lineCount: number
   basis: string
   usePositions: boolean
+  /** Regler som skal oppfylles (ignoreres for kamplag). */
+  rules?: Pick<TeamRule, 'kind' | 'players'>[]
+}
+
+/**
+ * Finner aktive regler som ikke kan oppfylles, med forklaring.
+ * - «Sammen» og «Ikke sammen» som krever det motsatte for de samme spillerne (også via flere «Sammen»-regler)
+ * - «Ikke sammen» med flere spillere til stede enn det finnes lag
+ * - «Sammen» med flere spillere enn det er plass til på ett lag
+ */
+export function impossibleRules(
+  rules: TeamRule[],
+  present: Set<string>,
+  teamCount: number,
+  skaterCount: number,
+  nameOf: (id: string) => string,
+): Map<string, string> {
+  const out = new Map<string, string>()
+  const active = rules.filter((r) => r.active !== false)
+  const here = (r: TeamRule) => r.players.filter((id) => present.has(id))
+
+  // Slå sammen spillere som må være på samme lag (transitivt)
+  const parent = new Map<string, string>()
+  const find = (x: string): string => {
+    const p = parent.get(x) ?? x
+    if (p === x) return x
+    const root = find(p)
+    parent.set(x, root)
+    return root
+  }
+  const together = active.filter((r) => r.kind === 'together')
+  together.forEach((r) => {
+    const ids = here(r)
+    ids.slice(1).forEach((id) => parent.set(find(id), find(ids[0])))
+  })
+
+  const maxTeamSize = Math.ceil(skaterCount / Math.max(1, teamCount))
+  const groupSize = new Map<string, number>()
+  present.forEach((id) => groupSize.set(find(id), (groupSize.get(find(id)) ?? 0) + 1))
+
+  for (const r of active.filter((x) => x.kind === 'apart')) {
+    const ids = here(r)
+    if (ids.length > teamCount) {
+      out.set(r.id, `${ids.length} spillere kan ikke fordeles på ${teamCount} lag`)
+      continue
+    }
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        if (find(ids[i]) !== find(ids[j])) continue
+        const reason = `${nameOf(ids[i])} og ${nameOf(ids[j])} skal både være sammen og ikke sammen`
+        out.set(r.id, reason)
+        together.filter((t) => here(t).some((id) => find(id) === find(ids[i]))).forEach((t) => out.set(t.id, reason))
+      }
+    }
+  }
+  for (const r of together) {
+    const ids = here(r)
+    if (ids.length && (groupSize.get(find(ids[0])) ?? 0) > maxTeamSize && !out.has(r.id)) {
+      out.set(r.id, `For mange spillere til ett lag (maks ${maxTeamSize})`)
+    }
+  }
+  return out
+}
+
+/** Hvor mye en regel er brutt: 0 = oppfylt. */
+export function ruleViolation(lines: Line[], rule: Pick<TeamRule, 'kind' | 'players'>): number {
+  const teamOf = new Map<string, number>()
+  lines.forEach((l, i) => [...l.forwards, ...l.backs].forEach((id) => teamOf.set(id, i)))
+  const teams = rule.players.map((id) => teamOf.get(id)).filter((t) => t !== undefined)
+  if (teams.length < 2) return 0
+  if (rule.kind === 'together') return new Set(teams).size - 1
+  const counts = new Map<number, number>()
+  teams.forEach((t) => counts.set(t, (counts.get(t) ?? 0) + 1))
+  return [...counts.values()].reduce((s, c) => s + (c * (c - 1)) / 2, 0)
+}
+
+/**
+ * Bytter spillere mellom lag til reglene er oppfylt, mens lagene holdes så jevne som mulig.
+ * Regelbrudd veier tyngst; deretter balanse (og i nivådelt: at spillere blir på sitt nivå).
+ */
+function enforceRules(
+  lines: Line[],
+  rules: Pick<TeamRule, 'kind' | 'players'>[],
+  rating: Map<string, number>,
+  mode: LineMode,
+  levels?: number,
+): Line[] {
+  if (lines.length < 2 || rules.every((r) => ruleViolation(lines, r) === 0)) return lines
+  const L = lines.map((l) => ({ forwards: [...l.forwards], backs: [...l.backs] }))
+  const homeLevel = new Map<string, number>()
+  if (levels) L.forEach((l, i) => [...l.forwards, ...l.backs].forEach((id) => homeLevel.set(id, Math.floor(i / 2))))
+
+  const teamAvg = (l: Line) => {
+    const ids = [...l.forwards, ...l.backs]
+    return ids.length ? ids.reduce((s, id) => s + (rating.get(id) ?? 0), 0) / ids.length : 0
+  }
+  const balance = () => {
+    if (mode === 'random') return 0
+    const avgs = L.map(teamAvg)
+    if (levels) {
+      let s = 0
+      for (let k = 0; k < levels; k++) s += Math.abs((avgs[2 * k] ?? 0) - (avgs[2 * k + 1] ?? 0))
+      L.forEach((l, i) =>
+        [...l.forwards, ...l.backs].forEach((id) => (s += Math.abs(Math.floor(i / 2) - (homeLevel.get(id) ?? 0)) * 2)),
+      )
+      return s
+    }
+    return Math.max(...avgs) - Math.min(...avgs)
+  }
+  const cost = () => rules.reduce((s, r) => s + ruleViolation(L, r), 0) * 100 + balance()
+
+  for (let iter = 0; iter < 300; iter++) {
+    const current = cost()
+    let best = current
+    let bestSwap: [number, 'forwards' | 'backs', number, number, number] | null = null
+    for (let a = 0; a < L.length; a++) {
+      for (let b = a + 1; b < L.length; b++) {
+        for (const role of ['forwards', 'backs'] as const) {
+          const A = L[a][role]
+          const B = L[b][role]
+          for (let i = 0; i < A.length; i++) {
+            for (let j = 0; j < B.length; j++) {
+              ;[A[i], B[j]] = [B[j], A[i]]
+              const c = cost()
+              if (c < best - 1e-9) {
+                best = c
+                bestSwap = [a, role, i, b, j]
+              }
+              ;[A[i], B[j]] = [B[j], A[i]]
+            }
+          }
+        }
+      }
+    }
+    if (!bestSwap) break
+    const [a, role, i, b, j] = bestSwap
+    ;[L[a][role][i], L[b][role][j]] = [L[b][role][j], L[a][role][i]]
+    // Ferdig når alle regler er oppfylt og balansen ikke blir bedre av flere bytter som skyldes regler
+    if (rules.every((r) => ruleViolation(L, r) === 0)) break
+  }
+  return L
 }
 
 /** Deler spillere i `count` lag, med eller uten forward/back-fordeling. */
@@ -174,7 +315,8 @@ export function generateLines(attending: Player[], skills: Skill[], opts: Genera
   if (opts.mode === 'match') {
     // Kamplag: spillerne står på sitt faste lag, sortert på draktnummer
     const order: MatchTeam[] = ['gul', 'bla', 'rod', 'hvit']
-    const byNumber = (a: Player, b: Player) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'nb')
+    const byNumber = (a: Player, b: Player) =>
+      (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'nb')
     const groups: { color: TeamColor | null; players: Player[] }[] = order.map((t) => ({
       color: t,
       players: skaters.filter((p) => p.team === t),
@@ -198,10 +340,17 @@ export function generateLines(attending: Player[], skills: Skill[], opts: Genera
     lines = chunk(ranked, levelSizes).flatMap((group) => buildTeams(group, 2, 'balanced', opts.usePositions, rate))
     // Øverste halvdel av nivåene spiller gul mot blå, resten hvit mot svart
     const topLevels = Math.ceil(L / 2)
-    colors = Array.from({ length: L }, (_, k): TeamColor[] => (k < topLevels ? ['gul', 'bla'] : ['hvit', 'svart'])).flat()
+    colors = Array.from({ length: L }, (_, k): TeamColor[] =>
+      k < topLevels ? ['gul', 'bla'] : ['hvit', 'svart'],
+    ).flat()
   } else {
     lines = buildTeams(skaters, L, opts.mode as 'balanced' | 'random', opts.usePositions, rate)
     colors = lines.map((_, i) => COLOR_ORDER[i] ?? null)
+  }
+
+  if (opts.mode !== 'match' && opts.rules?.length) {
+    const rating = new Map(skaters.map((p) => [p.id, rate(p).r]))
+    lines = enforceRules(lines, opts.rules, rating, opts.mode, levels)
   }
 
   return {
@@ -223,7 +372,8 @@ export function teamName(setup: LineSetup, i: number): string {
   return setup.mode === 'match' ? 'Uten kamplag' : `Lag ${i + 1}`
 }
 
-type Slot = { kind: 'line'; line: number; role: 'forwards' | 'backs'; index: number } | { kind: 'goalie'; index: number }
+type Slot =
+  { kind: 'line'; line: number; role: 'forwards' | 'backs'; index: number } | { kind: 'goalie'; index: number }
 
 function findSlot(setup: LineSetup, id: string): Slot | null {
   const gi = setup.goalies.indexOf(id)
