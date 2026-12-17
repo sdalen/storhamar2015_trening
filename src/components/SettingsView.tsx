@@ -4,7 +4,7 @@ import type { Backup } from '../storage'
 import { downloadJson, isAppData, listBackups, migrate, saveBackup } from '../storage'
 import type { AppData } from '../types'
 import { DEFAULT_RATING } from '../types'
-import { Button, Card, Note } from './ui'
+import { Button, Card, Note, Toggle } from './ui'
 import { INPUT } from './theme'
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' })
@@ -90,18 +90,13 @@ export function SettingsView({ data, update, replace }: Props) {
               ['hideEquipment', 'Vis materialforvaltere', 'Oppmøte for materialforvaltere'],
             ] as const
           ).map(([key, label, help]) => (
-            <label key={key} className="flex cursor-pointer items-start gap-3 select-none">
-              <input
-                type="checkbox"
-                className="mt-0.5"
-                checked={!data.settings?.[key]}
-                onChange={(e) => update((d) => ({ ...d, settings: { ...d.settings, [key]: !e.target.checked } }))}
-              />
-              <span>
-                <span className="block text-sm font-semibold text-ink-900">{label}</span>
-                <span className="block text-sm text-slate-500">{help}</span>
-              </span>
-            </label>
+            <Toggle
+              key={key}
+              checked={!data.settings?.[key]}
+              onChange={(on) => update((d) => ({ ...d, settings: { ...d.settings, [key]: !on } }))}
+              label={label}
+              help={help}
+            />
           ))}
         </div>
       </Card>

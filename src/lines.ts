@@ -102,7 +102,7 @@ function balancedGroups(pool: Rated[], groups: number): Rated[][] {
   return good[Math.floor(Math.random() * good.length)].groups
 }
 
-function distribute(pool: Rated[], groups: number, mode: Exclude<LineMode, 'match'>): Rated[][] {
+function distribute(pool: Rated[], groups: number, mode: Exclude<LineMode, 'match' | 'uneven'>): Rated[][] {
   const sizes = groupSizes(pool.length, groups)
   switch (mode) {
     case 'random':
@@ -214,13 +214,22 @@ function enforceRules(
   const L = lines.map((l) => ({ forwards: [...l.forwards], backs: [...l.backs] }))
   const homeLevel = new Map<string, number>()
   if (levels) L.forEach((l, i) => [...l.forwards, ...l.backs].forEach((id) => homeLevel.set(id, Math.floor(i / 2))))
+  // Ujevne lag: hver spiller har et «hjemmelag» etter nivå; flytt så få og så kort som mulig
+  const homeTeam = new Map<string, number>()
+  L.forEach((l, i) => [...l.forwards, ...l.backs].forEach((id) => homeTeam.set(id, i)))
 
   const teamAvg = (l: Line) => {
     const ids = [...l.forwards, ...l.backs]
     return ids.length ? ids.reduce((s, id) => s + (rating.get(id) ?? 0), 0) / ids.length : 0
   }
+  const homeAvgs = L.map(teamAvg)
   const balance = () => {
     if (mode === 'random') return 0
+    if (mode === 'uneven') {
+      let s = 0
+      L.forEach((l, i) => [...l.forwards, ...l.backs].forEach((id) => (s += Math.abs(i - (homeTeam.get(id) ?? i)))))
+      return s + L.reduce((sum, l, i) => sum + Math.abs(teamAvg(l) - homeAvgs[i]) * 4, 0)
+    }
     const avgs = L.map(teamAvg)
     if (levels) {
       let s = 0
@@ -343,6 +352,15 @@ export function generateLines(attending: Player[], skills: Skill[], opts: Genera
     colors = Array.from({ length: L }, (_, k): TeamColor[] =>
       k < topLevels ? ['gul', 'bla'] : ['hvit', 'svart'],
     ).flat()
+  } else if (opts.mode === 'uneven') {
+    // Ujevne lag: de beste samlet på lag 1, de svakeste på siste lag
+    const ranked = shuffle(skaters).sort((a, b) => rate(b).r - rate(a).r)
+    lines = chunk(ranked, groupSizes(ranked.length, L)).map((group) =>
+      opts.usePositions
+        ? buildTeams(group, 1, 'balanced', true, rate)[0]
+        : { forwards: group.map((p) => p.id), backs: [] },
+    )
+    colors = lines.map((_, i) => COLOR_ORDER[i] ?? null)
   } else {
     lines = buildTeams(skaters, L, opts.mode as 'balanced' | 'random', opts.usePositions, rate)
     colors = lines.map((_, i) => COLOR_ORDER[i] ?? null)

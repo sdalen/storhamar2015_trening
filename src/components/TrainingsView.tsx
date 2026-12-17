@@ -8,7 +8,7 @@ import { JerseySheet } from './JerseySheet'
 import { LinesBoard } from './LinesBoard'
 import { RulesPanel } from './RulesPanel'
 import { SectionNav } from './SectionNav'
-import { Button, Card, Jersey, Label, Note, Segmented } from './ui'
+import { Button, Card, Jersey, Label, Note, Segmented, Toggle } from './ui'
 import { INPUT } from './theme'
 
 type Props = {
@@ -16,23 +16,12 @@ type Props = {
   update: (fn: (d: AppData) => AppData) => void
 }
 
-const MODES: { id: LineMode; label: string; help: string }[] = [
-  {
-    id: 'balanced',
-    label: 'Like lag',
-    help: 'Lagene blir så jevne som mulig.',
-  },
-  {
-    id: 'level',
-    label: 'Nivådelt',
-    help: 'Nivåer der to jevne lag på samme nivå møtes.',
-  },
-  { id: 'random', label: 'Tilfeldig', help: 'Helt tilfeldig fordeling.' },
-  {
-    id: 'match',
-    label: 'Kamplag',
-    help: 'Gul, Blå, Rød og Hvit – som i kamp.',
-  },
+const MODES: { id: LineMode; label: string }[] = [
+  { id: 'balanced', label: 'Like lag' },
+  { id: 'level', label: 'Nivådelt' },
+  { id: 'random', label: 'Tilfeldig' },
+  { id: 'uneven', label: 'Ujevne lag' },
+  { id: 'match', label: 'Kamplag' },
 ]
 
 const PRESETS: { label: string; mode: LineMode; count: number }[] = [
@@ -500,10 +489,7 @@ function TrainingDetail({
           <Button onClick={copyShareLink} disabled={attending.size === 0}>
             {linkCopied ? 'Lenke kopiert ✓' : 'Kopier delingslenke'}
           </Button>
-          <label className="flex items-center gap-2 text-slate-700 select-none">
-            <input type="checkbox" checked={shareRatings} onChange={(e) => setShareRatings(e.target.checked)} />
-            Ta med nivå
-          </label>
+          <Toggle checked={shareRatings} onChange={setShareRatings} label="Ta med nivå" />
           <span className="text-xs text-slate-500">
             Send lenken til andre trenere. Treningen ligger kun i lenken – ingenting lagres på nett.
           </span>
@@ -629,7 +615,7 @@ function TrainingDetail({
         )
       })}
 
-      <Card id="sek-del" title="Del inn i lag">
+      <Card id="sek-del" title="Del inn i lag" actions={setup && <Button onClick={printJerseys}>Drakter (PDF)</Button>}>
         <div className="space-y-4">
           <div>
             <Label>Hurtigvalg</Label>
@@ -649,24 +635,20 @@ function TrainingDetail({
           </div>
           <hr className="border-slate-200/80" />
           <Label>Eller velg selv</Label>
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
             {MODES.map((m) => (
               <button
                 key={m.id}
                 type="button"
+                aria-pressed={mode === m.id}
                 onClick={() => setMode(m.id)}
-                className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
+                className={`flex h-10 items-center justify-center rounded-lg border px-3 text-sm font-semibold shadow-xs transition last:col-span-2 active:scale-[0.98] md:last:col-span-1 ${
                   mode === m.id
-                    ? 'border-gold-400/70 bg-gold-400/10 ring-1 ring-gold-400/70'
-                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                    ? 'border-ink-900 bg-ink-900 text-white'
+                    : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50'
                 }`}
               >
-                <div
-                  className={`font-display text-base font-bold tracking-wide uppercase ${mode === m.id ? 'text-yellow-800' : 'text-ink-900'}`}
-                >
-                  {m.label}
-                </div>
-                <div className="text-xs text-slate-500">{m.help}</div>
+                {m.label}
               </button>
             ))}
           </div>
@@ -713,10 +695,10 @@ function TrainingDetail({
                 </select>
               </label>
             )}
-            <label className="flex items-center gap-2 text-slate-700 select-none sm:h-9">
-              <input type="checkbox" checked={usePositions} onChange={(e) => setUsePositions(e.target.checked)} />
-              Del i forwards/backer
-            </label>
+            <div className="flex flex-wrap gap-x-6 gap-y-3 sm:h-9 sm:items-center">
+              <Toggle checked={usePositions} onChange={setUsePositions} label="Del i forwards/backer" />
+              <Toggle checked={showRatings} onChange={setShowRatings} label="Vis nivå" />
+            </div>
           </div>
 
           <RulesPanel
@@ -728,16 +710,31 @@ function TrainingDetail({
             teamCount={mode === 'match' ? null : mode === 'level' ? lineCount * 2 : lineCount}
           />
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            <Button variant="primary" className="col-span-2" onClick={() => generate()} disabled={attending.size === 0}>
-              {setup ? '↻ Del inn på nytt' : 'Del inn'}
+          <div className="-mx-4 flex flex-col gap-3 border-y border-slate-200 bg-slate-50 px-4 py-4 sm:-mx-5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <div className="text-sm text-slate-600">
+              <span className="font-semibold text-ink-900">{MODES.find((m) => m.id === mode)?.label}</span>
+              {mode !== 'match' && (
+                <>
+                  {' '}
+                  · {lineCount} {mode === 'level' ? 'nivåer' : 'lag'}
+                </>
+              )}{' '}
+              · {skaterIds.size} spillere
+              {goalies.length > 0 && (
+                <>
+                  {' '}
+                  + {goalies.length} {goalies.length === 1 ? 'keeper' : 'keepere'}
+                </>
+              )}
+            </div>
+            <Button
+              variant="primary"
+              className="h-11 w-full px-6 text-base sm:w-auto"
+              onClick={() => generate()}
+              disabled={attending.size === 0}
+            >
+              {setup ? '↻ Del inn på nytt' : 'Del inn i lag'}
             </Button>
-            {setup && (
-              <>
-                <Button onClick={() => setShowRatings((v) => !v)}>{showRatings ? 'Skjul nivå' : 'Vis nivå'}</Button>
-                <Button onClick={printJerseys}>Drakter (PDF)</Button>
-              </>
-            )}
           </div>
 
           {outOfSync && (
@@ -757,7 +754,10 @@ function TrainingDetail({
           )}
 
           {setup && (
-            <div id="sek-lag">
+            <div id="sek-lag" className="space-y-3 pt-2">
+              <h3 className="font-display text-xl leading-none font-bold tracking-wide text-ink-900 uppercase">
+                Lagene
+              </h3>
               <LinesBoard
                 setup={setup}
                 playersById={playersById}

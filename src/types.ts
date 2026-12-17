@@ -52,7 +52,7 @@ export interface Player {
   ratings: Record<string, number>
 }
 
-export type LineMode = 'balanced' | 'level' | 'random' | 'match'
+export type LineMode = 'balanced' | 'level' | 'random' | 'match' | 'uneven'
 
 export interface Line {
   forwards: string[]

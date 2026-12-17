@@ -61,7 +61,17 @@ export default function App() {
     <div className="min-h-screen overflow-x-clip print:hidden">
       <header className="sticky top-0 z-20 border-b border-ink-950 bg-ink-900/95 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-2.5 sm:pt-0">
-          <div className="flex items-center gap-2.5 sm:gap-3 sm:py-3">
+          <button
+            type="button"
+            aria-label="Til forsiden"
+            onClick={() => {
+              if (shared) history.replaceState(null, '', location.pathname)
+              setShared(false)
+              setTab('trening')
+              window.scrollTo({ top: 0, behavior: 'smooth' })
+            }}
+            className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold-400 sm:gap-3 sm:py-3"
+          >
             <Crest />
             <div className="leading-none">
               <div className="font-display text-lg font-bold sm:text-[22px] tracking-wide text-white uppercase">
@@ -71,7 +81,7 @@ export default function App() {
                 Trening · Lagdeling
               </div>
             </div>
-          </div>
+          </button>
           <nav className="-mb-px flex w-full gap-1 sm:w-auto">
             {TABS.map((t) => {
               const active = !shared && tab === t.id

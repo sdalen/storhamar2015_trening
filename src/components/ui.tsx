@@ -86,7 +86,7 @@ export function Segmented<T extends string | number>({
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`min-w-9 flex-1 rounded-md px-3 py-1 text-sm font-semibold transition ${
+          className={`min-w-9 flex-1 rounded-md whitespace-nowrap px-3 py-1 text-sm font-semibold transition ${
             o.value === value ? 'bg-gold-400 text-ink-950' : 'text-slate-500 hover:text-ink-900'
           }`}
         >
@@ -205,4 +205,45 @@ const ICONS = {
 
 export function Icon({ name }: { name: keyof typeof ICONS }) {
   return ICONS[name]
+}
+
+/** Av/på-bryter med tekst. */
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  help,
+  className = '',
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  label: ReactNode
+  help?: ReactNode
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`group flex items-center gap-2.5 text-left text-sm select-none ${help ? 'items-start' : ''} ${className}`}
+    >
+      <span
+        className={`relative inline-flex h-6 w-10 shrink-0 rounded-full p-0.5 transition-colors ${
+          checked ? 'bg-gold-400' : 'bg-slate-300 group-hover:bg-slate-400'
+        } group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-gold-500`}
+      >
+        <span
+          className={`size-5 rounded-full bg-white shadow-sm ring-1 ring-ink-900/10 transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </span>
+      <span>
+        <span className="block font-medium text-slate-800">{label}</span>
+        {help && <span className="block text-slate-500">{help}</span>}
+      </span>
+    </button>
+  )
 }
