@@ -42,3 +42,42 @@ export function useAppData() {
 
   return [data, update, setData] as const
 }
+
+const BACKUP_KEY = 'sil2015-hockey-backups'
+const MAX_BACKUPS = 5
+
+export interface Backup {
+  at: string
+  reason: string
+  data: AppData
+}
+
+export function listBackups(): Backup[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(BACKUP_KEY) ?? '[]')
+    return Array.isArray(parsed) ? (parsed as Backup[]).filter((b) => isAppData(b?.data)) : []
+  } catch {
+    return []
+  }
+}
+
+/** Lagrer en automatisk sikkerhetskopi i nettleseren (de siste 5 beholdes). */
+export function saveBackup(data: AppData, reason: string): Backup {
+  const backup: Backup = { at: new Date().toISOString(), reason, data }
+  localStorage.setItem(BACKUP_KEY, JSON.stringify([backup, ...listBackups()].slice(0, MAX_BACKUPS)))
+  return backup
+}
+
+export function downloadJson(data: AppData, filename: string) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+/** Kjører eventuelle migreringer på data fra fil eller sikkerhetskopi. */
+export function migrate(data: AppData): AppData {
+  return (data.rosterVersion ?? 0) < ROSTER_VERSION ? applyRoster(data) : data
+}

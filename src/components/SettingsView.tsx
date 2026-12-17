@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
 import { createSeed } from '../seed'
-import { isAppData } from '../storage'
+import type { Backup } from '../storage'
+import { downloadJson, isAppData, listBackups, migrate, saveBackup } from '../storage'
 import type { AppData } from '../types'
 import { DEFAULT_RATING } from '../types'
 import { Button, Card } from './ui'
+
+const formatTime = (iso: string) => new Date(iso).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' })
 
 type Props = {
   data: AppData
@@ -39,23 +42,41 @@ export function SettingsView({ data, update, replace }: Props) {
     }))
   }
 
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `sil2015-hockey-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
+  const [backups, setBackups] = useState<Backup[]>(listBackups)
+  const stamp = () => new Date().toISOString().slice(0, 16).replace('T', '_').replace(':', '')
+
+  const saveAll = () => downloadJson(data, `storhamar2015-alt-${stamp()}.json`)
+
+  /** Tar automatisk sikkerhetskopi (i nettleseren + nedlastet fil) før data overskrives. */
+  const backupBeforeOverwrite = (reason: string) => {
+    saveBackup(data, reason)
+    downloadJson(data, `storhamar2015-backup-${stamp()}.json`)
+    setBackups(listBackups())
   }
+
+  const OVERWRITE_WARNING =
+    'Dette overskriver ALT du har i denne nettleseren: spillere, nivåvurderinger, treninger og inndelinger.\n\n' +
+    'En sikkerhetskopi av dataene dine tas automatisk først – den lastes ned som fil og kan gjenopprettes under ' +
+    'Innstillinger → Sikkerhetskopier.\n\nVil du fortsette?'
 
   const importData = async (file: File) => {
     try {
       const parsed: unknown = JSON.parse(await file.text())
-      if (!isAppData(parsed)) throw new Error('ugyldig format')
-      if (confirm('Erstatte alle data med innholdet i filen?')) replace(parsed)
+      if (!isAppData(parsed)) throw new Error('filen er ikke en eksport fra denne appen')
+      const summary = `Filen inneholder ${parsed.players.length} spillere og ${parsed.trainings.length} treninger.\n\n`
+      if (!confirm(summary + OVERWRITE_WARNING)) return
+      backupBeforeOverwrite(`Før import av ${file.name}`)
+      replace(migrate(parsed))
+      alert('Import fullført. Sikkerhetskopien av dine tidligere data er lastet ned og lagret under Sikkerhetskopier.')
     } catch (e) {
       alert(`Kunne ikke lese filen: ${(e as Error).message}`)
     }
+  }
+
+  const restore = (b: Backup) => {
+    if (!confirm(`Gjenopprette sikkerhetskopien fra ${formatTime(b.at)}?\n\n${OVERWRITE_WARNING}`)) return
+    backupBeforeOverwrite('Før gjenoppretting')
+    replace(migrate(b.data))
   }
 
   return (
@@ -103,17 +124,20 @@ export function SettingsView({ data, update, replace }: Props) {
         </form>
       </Card>
 
-      <Card title="Data">
+      <Card title="Lagre og importer alt">
         <p className="mb-3 text-sm text-slate-500">
-          Alt lagres lokalt i denne nettleseren. Ta en sikkerhetskopi hvis du vil flytte til en annen maskin.
+          Alt lagres kun i denne nettleseren. «Lagre alt» laster ned en fil med spillere, nivåvurderinger og treninger.
+          Filen kan importeres på en annen maskin eller av en annen trener med «Importer alt».
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={exportData}>Eksporter (JSON)</Button>
-          <Button onClick={() => fileRef.current?.click()}>Importer…</Button>
+          <Button variant="primary" onClick={saveAll}>
+            💾 Lagre alt
+          </Button>
+          <Button onClick={() => fileRef.current?.click()}>📂 Importer alt…</Button>
           <input
             ref={fileRef}
             type="file"
-            accept="application/json"
+            accept="application/json,.json"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0]
@@ -121,13 +145,57 @@ export function SettingsView({ data, update, replace }: Props) {
               e.target.value = ''
             }}
           />
-          <Button
-            variant="danger"
-            onClick={() => confirm('Tilbakestille til startlisten? Alle vurderinger og treninger slettes.') && replace(createSeed())}
-          >
-            Tilbakestill
-          </Button>
         </div>
+        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          ⚠️ «Importer alt» overskriver alt du har fra før. Det tas automatisk en sikkerhetskopi av dine data før
+          importen.
+        </p>
+      </Card>
+
+      <Card title="Sikkerhetskopier">
+        {backups.length === 0 ? (
+          <p className="text-sm text-slate-500">
+            Ingen ennå. Det tas automatisk en sikkerhetskopi før import, gjenoppretting og tilbakestilling.
+          </p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {backups.map((b) => (
+              <li key={b.at} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <div>
+                  <div className="font-medium">{formatTime(b.at)}</div>
+                  <div className="text-xs text-slate-500">
+                    {b.reason} · {b.data.players.length} spillere · {b.data.trainings.length} treninger
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={() => downloadJson(b.data, `storhamar2015-backup-${b.at.slice(0, 16)}.json`)}>
+                    Last ned
+                  </Button>
+                  <Button onClick={() => restore(b)}>Gjenopprett</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-slate-400">De siste {5} sikkerhetskopiene beholdes i nettleseren.</p>
+      </Card>
+
+      <Card title="Tilbakestill">
+        <Button
+          variant="danger"
+          onClick={() => {
+            if (
+              !confirm(
+                'Tilbakestille til startlisten? Alle vurderinger og treninger slettes.\n\nEn sikkerhetskopi tas først.',
+              )
+            )
+              return
+            backupBeforeOverwrite('Før tilbakestilling')
+            replace(createSeed())
+          }}
+        >
+          Tilbakestill til startlisten
+        </Button>
       </Card>
     </div>
   )
