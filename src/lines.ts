@@ -1,4 +1,4 @@
-import type { Line, LineMode, LineSetup, Player, Skill, TeamColor } from './types'
+import type { Line, LineMode, LineSetup, MatchTeam, Player, Skill, TeamColor } from './types'
 import { DEFAULT_RATING, TEAM_COLORS } from './types'
 
 export function playerRating(p: Player, basis: string, skills: Skill[]): number {
@@ -102,7 +102,7 @@ function balancedGroups(pool: Rated[], groups: number): Rated[][] {
   return good[Math.floor(Math.random() * good.length)].groups
 }
 
-function distribute(pool: Rated[], groups: number, mode: LineMode): Rated[][] {
+function distribute(pool: Rated[], groups: number, mode: Exclude<LineMode, 'match'>): Rated[][] {
   const sizes = groupSizes(pool.length, groups)
   switch (mode) {
     case 'random':
@@ -171,7 +171,25 @@ export function generateLines(attending: Player[], skills: Skill[], opts: Genera
   let colors: (TeamColor | null)[]
   let levels: number | undefined
 
-  if (opts.mode === 'level') {
+  if (opts.mode === 'match') {
+    // Kamplag: spillerne står på sitt faste lag, sortert på draktnummer
+    const order: MatchTeam[] = ['gul', 'bla', 'rod', 'hvit']
+    const byNumber = (a: Player, b: Player) => (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'nb')
+    const groups: { color: TeamColor | null; players: Player[] }[] = order.map((t) => ({
+      color: t,
+      players: skaters.filter((p) => p.team === t),
+    }))
+    const without = skaters.filter((p) => !p.team)
+    if (without.length) groups.push({ color: null, players: without })
+    const used = groups.filter((g) => g.players.length > 0)
+    lines = used.map((g) => {
+      const sorted = [...g.players].sort(byNumber)
+      if (!opts.usePositions) return { forwards: sorted.map((p) => p.id), backs: [] }
+      const [team] = buildTeams(sorted, 1, 'balanced', true, rate)
+      return team
+    })
+    colors = used.map((g) => g.color)
+  } else if (opts.mode === 'level') {
     // Sorter etter nivå, del i L nivåer, og lag to jevne lag innen hvert nivå
     levels = L
     const ranked = shuffle(skaters).sort((a, b) => rate(b).r - rate(a).r)
@@ -182,7 +200,7 @@ export function generateLines(attending: Player[], skills: Skill[], opts: Genera
     const topLevels = Math.ceil(L / 2)
     colors = Array.from({ length: L }, (_, k): TeamColor[] => (k < topLevels ? ['gul', 'bla'] : ['hvit', 'svart'])).flat()
   } else {
-    lines = buildTeams(skaters, L, opts.mode, opts.usePositions, rate)
+    lines = buildTeams(skaters, L, opts.mode as 'balanced' | 'random', opts.usePositions, rate)
     colors = lines.map((_, i) => COLOR_ORDER[i] ?? null)
   }
 
@@ -201,7 +219,8 @@ export function generateLines(attending: Player[], skills: Skill[], opts: Genera
 
 export function teamName(setup: LineSetup, i: number): string {
   const c = setup.colors?.[i]
-  return c ? TEAM_COLORS[c].label : `Lag ${i + 1}`
+  if (c) return TEAM_COLORS[c].label
+  return setup.mode === 'match' ? 'Uten kamplag' : `Lag ${i + 1}`
 }
 
 type Slot = { kind: 'line'; line: number; role: 'forwards' | 'backs'; index: number } | { kind: 'goalie'; index: number }

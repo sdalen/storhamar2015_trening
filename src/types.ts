@@ -13,26 +13,46 @@ export interface Skill {
   name: string
 }
 
+/** Kamplag (Storhamar Gul/Blå/Rød/Hvit) */
+export type MatchTeam = 'gul' | 'bla' | 'rod' | 'hvit'
+
+export const MATCH_TEAMS: Record<MatchTeam, { label: string; header: string; badge: string }> = {
+  gul: { label: 'Storhamar Gul', header: 'bg-yellow-300 text-yellow-950', badge: 'bg-yellow-400 text-yellow-950' },
+  bla: { label: 'Storhamar Blå', header: 'bg-blue-800 text-white', badge: 'bg-blue-800 text-white' },
+  rod: { label: 'Storhamar Rød', header: 'bg-red-700 text-white', badge: 'bg-red-700 text-white' },
+  hvit: {
+    label: 'Storhamar Hvit',
+    header: 'bg-white text-slate-900 border-b border-slate-200',
+    badge: 'bg-white text-slate-900 border-2 border-slate-300',
+  },
+}
+
 export interface Player {
   id: string
   name: string
   position: Position
+  team?: MatchTeam
+  /** Draktnummer */
+  number?: number
+  /** Nummer på keeperdrakt */
+  keeperNumber?: number
   /** skillId -> 1..10 */
   ratings: Record<string, number>
 }
 
-export type LineMode = 'balanced' | 'level' | 'random'
+export type LineMode = 'balanced' | 'level' | 'random' | 'match'
 
 export interface Line {
   forwards: string[]
   backs: string[]
 }
 
-export type TeamColor = 'gul' | 'bla' | 'hvit' | 'svart'
+export type TeamColor = 'gul' | 'bla' | 'rod' | 'hvit' | 'svart'
 
 export const TEAM_COLORS: Record<TeamColor, { label: string; header: string }> = {
   gul: { label: 'Gul', header: 'bg-yellow-300 text-yellow-950' },
   bla: { label: 'Blå', header: 'bg-blue-600 text-white' },
+  rod: { label: 'Rød', header: 'bg-red-700 text-white' },
   hvit: { label: 'Hvit', header: 'bg-white text-slate-900 border-b border-slate-200' },
   svart: { label: 'Svart', header: 'bg-slate-900 text-white' },
 }
@@ -67,6 +87,8 @@ export interface AppData {
   skills: Skill[]
   players: Player[]
   trainings: Training[]
+  /** Hvilken versjon av kamplag-listen som er lagt inn */
+  rosterVersion?: number
 }
 
 export const DEFAULT_RATING = 5

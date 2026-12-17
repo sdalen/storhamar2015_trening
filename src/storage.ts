@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { applyRoster, ROSTER_VERSION } from './roster'
 import { createSeed, GENERAL_SKILL_ID } from './seed'
 import type { AppData } from './types'
 
@@ -20,6 +21,7 @@ function load(): AppData {
         parsed.skills = parsed.skills.map((s) =>
           s.id === GENERAL_SKILL_ID && s.name === 'Generelt nivå' ? { ...s, name: 'Spillferdigheter' } : s,
         )
+        if ((parsed.rosterVersion ?? 0) < ROSTER_VERSION) return applyRoster(parsed)
         return parsed
       }
     }

@@ -13,12 +13,26 @@ type Props = {
 }
 
 const MODES: { id: LineMode; label: string; help: string }[] = [
-  { id: 'balanced', label: 'Like lag', help: 'Lagene blir så jevne som mulig.' },
-  { id: 'level', label: 'Nivådelt', help: 'Nivåer der to jevne lag på samme nivå møtes.' },
+  {
+    id: 'balanced',
+    label: 'Like lag',
+    help: 'Lagene blir så jevne som mulig.',
+  },
+  {
+    id: 'level',
+    label: 'Nivådelt',
+    help: 'Nivåer der to jevne lag på samme nivå møtes.',
+  },
   { id: 'random', label: 'Tilfeldig', help: 'Helt tilfeldig fordeling.' },
+  {
+    id: 'match',
+    label: 'Kamplag',
+    help: 'Gul, Blå, Rød og Hvit – som i kamp.',
+  },
 ]
 
 const PRESETS: { label: string; mode: LineMode; count: number }[] = [
+  { label: 'Kamplag', mode: 'match', count: 4 },
   { label: '4 like lag', mode: 'balanced', count: 4 },
   { label: '4 nivåer (gul/blå + hvit/svart)', mode: 'level', count: 4 },
   { label: '2 nivåer (gul/blå + hvit/svart)', mode: 'level', count: 2 },
@@ -28,7 +42,12 @@ const PRESETS: { label: string; mode: LineMode; count: number }[] = [
 const today = () => new Date().toISOString().slice(0, 10)
 
 const formatDate = (iso: string) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(`${iso}T12:00:00`).toLocaleDateString('nb-NO', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 
 export function TrainingsView({ data, update }: Props) {
   const sorted = useMemo(() => [...data.trainings].sort((a, b) => b.date.localeCompare(a.date)), [data.trainings])
@@ -49,7 +68,10 @@ export function TrainingsView({ data, update }: Props) {
 
   const deleteTraining = (t: Training) => {
     if (!confirm(`Slette treningen ${formatDate(t.date)}?`)) return
-    update((d) => ({ ...d, trainings: d.trainings.filter((x) => x.id !== t.id) }))
+    update((d) => ({
+      ...d,
+      trainings: d.trainings.filter((x) => x.id !== t.id),
+    }))
     setSelectedId(sorted.find((x) => x.id !== t.id)?.id ?? null)
   }
 
@@ -107,7 +129,9 @@ function TrainingDetail({
   const { skills } = data
   const [mode, setMode] = useState<LineMode>(training.lineSetup?.mode ?? 'balanced')
   const [lineCount, setLineCount] = useState(training.lineSetup?.lineCount ?? 4)
-  const [basis, setBasis] = useState(training.lineSetup?.basis ?? (skills.length > 1 ? 'avg' : skills[0]?.id ?? 'avg'))
+  const [basis, setBasis] = useState(
+    training.lineSetup?.basis ?? (skills.length > 1 ? 'avg' : (skills[0]?.id ?? 'avg')),
+  )
   const [usePositions, setUsePositions] = useState(training.lineSetup?.usePositions ?? false)
   const [showRatings, setShowRatings] = useState(true)
   const [copied, setCopied] = useState(false)
@@ -122,14 +146,14 @@ function TrainingDetail({
   }
 
   const playersById = useMemo(() => new Map(data.players.map((p) => [p.id, p])), [data.players])
-  const players = useMemo(
-    () => [...data.players].sort((a, b) => a.name.localeCompare(b.name, 'nb')),
-    [data.players],
-  )
+  const players = useMemo(() => [...data.players].sort((a, b) => a.name.localeCompare(b.name, 'nb')), [data.players])
   const attending = new Set(training.attendees)
 
   const patch = (fn: (t: Training) => Training) =>
-    update((d) => ({ ...d, trainings: d.trainings.map((t) => (t.id === training.id ? fn(t) : t)) }))
+    update((d) => ({
+      ...d,
+      trainings: d.trainings.map((t) => (t.id === training.id ? fn(t) : t)),
+    }))
 
   const goalies = (training.goalies ?? data.players.filter((p) => p.position === 'K').map((p) => p.id)).filter((id) =>
     attending.has(id),
@@ -178,8 +202,19 @@ function TrainingDetail({
     const att = training.attendees
       .map((id) => playersById.get(id))
       .filter((p) => p !== undefined)
-      .map((p) => ({ ...p, position: goalieSet.has(p.id) ? 'K' : p.position === 'K' ? 'A' : p.position }) as Player)
-    const setup = generateLines(att, skills, { mode: m, lineCount: count, basis, usePositions })
+      .map(
+        (p) =>
+          ({
+            ...p,
+            position: goalieSet.has(p.id) ? 'K' : p.position === 'K' ? 'A' : p.position,
+          }) as Player,
+      )
+    const setup = generateLines(att, skills, {
+      mode: m,
+      lineCount: count,
+      basis,
+      usePositions,
+    })
     patch((t) => ({ ...t, lineSetup: setup }))
   }
 
@@ -190,8 +225,7 @@ function TrainingDetail({
     setup &&
     (() => {
       const inSetup = new Set([...setup.goalies, ...setup.lines.flatMap((l) => [...l.forwards, ...l.backs])])
-      const goaliesChanged =
-        setup.goalies.length !== goalies.length || setup.goalies.some((id) => !goalieSet.has(id))
+      const goaliesChanged = setup.goalies.length !== goalies.length || setup.goalies.some((id) => !goalieSet.has(id))
       return goaliesChanged || inSetup.size !== attending.size || [...attending].some((id) => !inSetup.has(id))
     })()
 
@@ -257,7 +291,10 @@ function TrainingDetail({
       <Card
         title={
           <>
-            Oppmøte <span className="font-normal text-slate-500">({attending.size} av {players.length})</span>
+            Oppmøte{' '}
+            <span className="font-normal text-slate-500">
+              ({attending.size} av {players.length})
+            </span>
           </>
         }
         actions={
@@ -276,32 +313,32 @@ function TrainingDetail({
           {players
             .filter((p) => !goalieSet.has(p.id))
             .map((p) => {
-            const on = attending.has(p.id)
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => toggle(p.id)}
-                {...dragProps(p.id)}
-                className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
-                  dragId === p.id ? 'opacity-40 ' : ''
-                }${
-                  on
-                    ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-900'
-                    : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400'
-                }`}
-              >
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                    on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'
+              const on = attending.has(p.id)
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => toggle(p.id)}
+                  {...dragProps(p.id)}
+                  className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
+                    dragId === p.id ? 'opacity-40 ' : ''
+                  }${
+                    on
+                      ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-900'
+                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400'
                   }`}
                 >
-                  {on && '✓'}
-                </span>
-                <span className="truncate">{p.name}</span>
-              </button>
-            )
-          })}
+                  <span
+                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
+                      on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'
+                    }`}
+                  >
+                    {on && '✓'}
+                  </span>
+                  <span className="truncate">{p.name}</span>
+                </button>
+              )
+            })}
         </div>
 
         <div
@@ -328,7 +365,9 @@ function TrainingDetail({
             </select>
           </div>
           {goalies.length === 0 ? (
-            <p className="text-xs text-amber-800/70">Dra spillere hit (eller velg i lista). Keepere deles ikke inn i lag.</p>
+            <p className="text-xs text-amber-800/70">
+              Dra spillere hit (eller velg i lista). Keepere deles ikke inn i lag.
+            </p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
               {goalies.map((id) => (
@@ -381,7 +420,9 @@ function TrainingDetail({
                 type="button"
                 onClick={() => setMode(m.id)}
                 className={`rounded-xl border px-3 py-2 text-left transition ${
-                  mode === m.id ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600' : 'border-slate-200 hover:border-slate-400'
+                  mode === m.id
+                    ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
+                    : 'border-slate-200 hover:border-slate-400'
                 }`}
               >
                 <div className="text-sm font-semibold">{m.label}</div>
@@ -391,21 +432,23 @@ function TrainingDetail({
           </div>
 
           <div className="flex flex-wrap items-end gap-4 text-sm">
-            <label>
-              <span className="mb-1 block text-slate-500">{mode === 'level' ? 'Antall nivåer' : 'Antall lag'}</span>
-              <div className="inline-flex overflow-hidden rounded-lg border border-slate-300">
-                {[2, 3, 4, 5, 6].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setLineCount(n)}
-                    className={`w-9 py-1.5 ${lineCount === n ? 'bg-blue-700 text-white' : 'bg-white hover:bg-slate-50'}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </label>
+            {mode !== 'match' && (
+              <label>
+                <span className="mb-1 block text-slate-500">{mode === 'level' ? 'Antall nivåer' : 'Antall lag'}</span>
+                <div className="inline-flex overflow-hidden rounded-lg border border-slate-300">
+                  {[2, 3, 4, 5, 6].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setLineCount(n)}
+                      className={`w-9 py-1.5 ${lineCount === n ? 'bg-blue-700 text-white' : 'bg-white hover:bg-slate-50'}`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </label>
+            )}
             {skills.length > 1 && (
               <label>
                 <span className="mb-1 block text-slate-500">Basert på</span>
@@ -428,7 +471,9 @@ function TrainingDetail({
               Del i forwards/backer
             </label>
             <span className="text-xs text-slate-500">
-              ≈ {Math.round((attending.size / (mode === 'level' ? lineCount * 2 : lineCount)) * 10) / 10} per lag
+              {mode === 'match'
+                ? 'Lagene følger kamplagene på spillersiden'
+                : `≈ ${Math.round((attending.size / (mode === 'level' ? lineCount * 2 : lineCount)) * 10) / 10} per lag`}
             </span>
           </div>
 

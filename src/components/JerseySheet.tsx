@@ -12,6 +12,7 @@ type Props = {
 const SWATCH: Record<TeamColor, string> = {
   gul: 'bg-yellow-300 text-yellow-950',
   bla: 'bg-blue-600 text-white',
+  rod: 'bg-red-700 text-white',
   hvit: 'bg-white text-slate-900 border-2 border-slate-400',
   svart: 'bg-slate-900 text-white',
 }
