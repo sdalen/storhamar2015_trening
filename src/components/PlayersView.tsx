@@ -120,7 +120,6 @@ export function PlayersView({ data, update }: Props) {
                 <tr className="border-b border-slate-200 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
                   <th className="px-2 py-2 text-center">Nr</th>
                   <th className="px-2 py-2">Spiller</th>
-                  <th className="px-2 py-2">Kamplag</th>
                   <th className="px-2 py-2">Posisjon</th>
                   {skills.map((s) => (
                     <th key={s.id} className="px-2 py-2 text-center whitespace-nowrap">
@@ -162,22 +161,6 @@ export function PlayersView({ data, update }: Props) {
                           </span>
                         )}
                       </div>
-                    </td>
-                    <td className="px-2 py-2">
-                      <select
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1"
-                        value={p.team ?? ''}
-                        onChange={(e) =>
-                          patchPlayer(p.id, (x) => ({ ...x, team: (e.target.value || undefined) as MatchTeam | undefined }))
-                        }
-                      >
-                        <option value="">Uten lag</option>
-                        {TEAM_ORDER.map((t) => (
-                          <option key={t} value={t}>
-                            {MATCH_TEAMS[t].label.replace('Storhamar ', '')}
-                          </option>
-                        ))}
-                      </select>
                     </td>
                     <td className="px-2 py-2">
                       <select
