@@ -4,7 +4,8 @@ import type { Backup } from '../storage'
 import { downloadJson, isAppData, listBackups, migrate, saveBackup } from '../storage'
 import type { AppData } from '../types'
 import { DEFAULT_RATING } from '../types'
-import { Button, Card } from './ui'
+import { Button, Card, Note } from './ui'
+import { INPUT } from './theme'
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -90,7 +91,7 @@ export function SettingsView({ data, update, replace }: Props) {
           {data.skills.map((s) => (
             <li key={s.id} className="flex items-center gap-2">
               <input
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                className={`${INPUT} flex-1`}
                 value={s.name}
                 onChange={(e) =>
                   update((d) => ({
@@ -113,7 +114,7 @@ export function SettingsView({ data, update, replace }: Props) {
           }}
         >
           <input
-            className="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            className={`${INPUT} flex-1`}
             placeholder="Ny ferdighet, f.eks. Skøyting"
             value={newSkill}
             onChange={(e) => setNewSkill(e.target.value)}
@@ -131,9 +132,9 @@ export function SettingsView({ data, update, replace }: Props) {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" onClick={saveAll}>
-            💾 Lagre alt
+            Lagre alt
           </Button>
-          <Button onClick={() => fileRef.current?.click()}>📂 Importer alt…</Button>
+          <Button onClick={() => fileRef.current?.click()}>Importer alt…</Button>
           <input
             ref={fileRef}
             type="file"
@@ -146,10 +147,12 @@ export function SettingsView({ data, update, replace }: Props) {
             }}
           />
         </div>
-        <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          ⚠️ «Importer alt» overskriver alt du har fra før. Det tas automatisk en sikkerhetskopi av dine data før
-          importen.
-        </p>
+        <div className="mt-4">
+          <Note tone="warning">
+            «Importer alt» overskriver alt du har fra før. Det tas automatisk en sikkerhetskopi av dine data før
+            importen.
+          </Note>
+        </div>
       </Card>
 
       <Card title="Sikkerhetskopier">
@@ -160,9 +163,9 @@ export function SettingsView({ data, update, replace }: Props) {
         ) : (
           <ul className="divide-y divide-slate-100">
             {backups.map((b) => (
-              <li key={b.at} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <li key={b.at} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <div>
-                  <div className="font-medium">{formatTime(b.at)}</div>
+                  <div className="font-semibold text-ink-900">{formatTime(b.at)}</div>
                   <div className="text-xs text-slate-500">
                     {b.reason} · {b.data.players.length} spillere · {b.data.trainings.length} treninger
                   </div>
@@ -177,7 +180,7 @@ export function SettingsView({ data, update, replace }: Props) {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-slate-400">De siste {5} sikkerhetskopiene beholdes i nettleseren.</p>
+        <p className="mt-2 text-xs text-slate-500">De siste {5} sikkerhetskopiene beholdes i nettleseren.</p>
       </Card>
 
       <Card title="Tilbakestill">

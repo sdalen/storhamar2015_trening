@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { movePlayer, playerRating, swapPlayers, teamName, unansweredLast } from '../lines'
 import type { LineSetup, Player, Skill } from '../types'
 import { TEAM_COLORS } from '../types'
-import { RatingBadge } from './ui'
+import { Jersey, RatingBadge } from './ui'
 
 type Props = {
   setup: LineSetup
@@ -77,21 +77,28 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
         onDragEnd={() => setDragging(null)}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => dropOnPlayer(e, id)}
-        className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm font-medium transition active:cursor-grabbing ${
+        className={`flex cursor-grab items-center gap-2 rounded-lg border py-1 pr-1.5 pl-1 text-left text-sm font-medium transition active:cursor-grabbing ${
           dragging === id ? 'opacity-40 ' : ''
         }${
           isSel
-            ? 'border-blue-600 bg-blue-600 text-white shadow'
+            ? 'border-gold-400 bg-gold-400/15 text-ink-900 ring-1 ring-gold-400'
             : selected
-              ? 'border-blue-200 bg-blue-50 hover:border-blue-400'
-              : 'border-slate-200 bg-white hover:border-slate-400'
+              ? 'border-slate-200 bg-white text-slate-800 hover:border-slate-400'
+              : 'border-slate-200 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50'
         }`}
       >
-        <span className={unanswered?.has(id) ? 'font-bold italic underline decoration-sky-500 decoration-2' : ''}>
+        <Jersey team={p?.team} label={p?.number ?? '–'} />
+        <span
+          className={
+            unanswered?.has(id)
+              ? 'font-bold text-yellow-800 italic underline decoration-yellow-500 decoration-dotted underline-offset-4'
+              : ''
+          }
+        >
           {p?.name ?? '(slettet)'}
           {unanswered?.has(id) && ' ?'}
         </span>
-        {showRatings && <RatingBadge value={rating(id)} className="h-5 min-w-5 text-xs" />}
+        {showRatings && <RatingBadge value={rating(id)} className="h-5 min-w-5 text-[13px]" />}
       </button>
     )
   }
@@ -101,7 +108,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
       <button
         type="button"
         onClick={() => clickEmpty(line, role)}
-        className="rounded-lg border border-dashed border-blue-300 px-2.5 py-1.5 text-sm text-blue-600 hover:bg-blue-50"
+        className="rounded-lg border border-dashed border-gold-400/40 px-2.5 py-1.5 text-sm text-yellow-800 hover:border-gold-400 hover:bg-gold-400/10"
       >
         + flytt hit
       </button>
@@ -115,30 +122,37 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
     if (!line) return null
     const all = [...line.forwards, ...line.backs]
     const color = setup.colors?.[i]
-    const header = color ? TEAM_COLORS[color].header : 'bg-slate-200 text-slate-800'
+    const swatch = color ? TEAM_COLORS[color].swatch : 'bg-slate-500'
     return (
       <div
         key={i}
-        className={`overflow-hidden rounded-xl border bg-slate-50 ${dragging ? 'border-dashed border-blue-400' : 'border-slate-300'}`}
+        className={`relative overflow-hidden rounded-xl border bg-white transition ${dragging ? 'border-dashed border-gold-400/50' : 'border-slate-200'}`}
         {...(!setup.usePositions && areaProps(i, 'forwards'))}
       >
-        <div className={`flex items-center justify-between px-3 py-2 ${header}`}>
-          <h3 className="font-semibold">
-            {teamName(setup, i)} <span className="text-sm font-normal opacity-75">({all.length})</span>
+        <span className={`absolute inset-x-0 top-0 h-1.5 ${swatch}`} />
+        <span
+          className={`pointer-events-none absolute -top-10 left-1/2 h-16 w-3/4 -translate-x-1/2 rounded-full opacity-20 blur-2xl ${swatch}`}
+        />
+        <div className="relative flex items-end justify-between gap-2 px-4 pt-4 pb-2">
+          <h3 className="flex items-baseline gap-2 font-display text-xl leading-none font-bold tracking-wide text-ink-900 uppercase">
+            {teamName(setup, i)}
+            <span className="text-sm font-semibold tracking-normal text-slate-500 normal-case">
+              {all.length} spillere
+            </span>
           </h3>
           {showRatings && all.length > 0 && (
-            <span className="text-sm tabular-nums">
-              sum <strong>{fmt(sumOf(all))}</strong>
-              <span className="opacity-75"> · snitt {avgOf(all).toFixed(1)}</span>
-            </span>
+            <div className="text-right leading-none">
+              <div className="font-display text-2xl font-bold text-ink-900 tabular-nums">{fmt(sumOf(all))}</div>
+              <div className="mt-0.5 text-[11px] text-slate-500 tabular-nums">snitt {avgOf(all).toFixed(1)}</div>
+            </div>
           )}
         </div>
-        <div className="p-3">
+        <div className="relative px-4 pt-1 pb-4">
           {setup.usePositions ? (
             <div className="space-y-2">
               {(['forwards', 'backs'] as const).map((role) => (
                 <div key={role} className="rounded-lg" {...areaProps(i, role)}>
-                  <div className="mb-1 text-xs font-medium tracking-wide text-slate-500 uppercase">
+                  <div className="mb-1.5 text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
                     {role === 'forwards' ? 'Forwards' : 'Backer'}
                   </div>
                   <div className="flex min-h-9 flex-wrap gap-1.5">
@@ -165,25 +179,29 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-xs text-slate-500">
+    <div className="space-y-5">
+      <p className="text-sm text-slate-500">
         {selected
           ? 'Trykk på en annen spiller for å bytte, eller «flytt hit» for å flytte.'
           : 'Dra en spiller til en annen spiller (bytt) eller til et lag (flytt) – eller trykk på en spiller for å velge.'}
       </p>
       {setup.levels ? (
-        <div className="space-y-4">
+        <div className="space-y-7">
           {Array.from({ length: setup.levels }, (_, k) => (
             <div key={k}>
-              <div className="mb-1.5 flex items-baseline gap-2">
-                <h3 className="font-semibold text-slate-800">
-                  Nivå {k + 1}: {teamName(setup, 2 * k)} mot {teamName(setup, 2 * k + 1)}
+              <div className="mb-2.5 flex items-center gap-3">
+                <span className="rounded-md bg-gold-400 px-2 py-0.5 font-display text-sm font-bold tracking-wider text-ink-950 uppercase">
+                  Nivå {k + 1}
+                </span>
+                <h3 className="font-display text-lg font-bold tracking-wide text-ink-900 uppercase">
+                  {teamName(setup, 2 * k)} <span className="px-1 text-slate-500">mot</span> {teamName(setup, 2 * k + 1)}
                 </h3>
                 {showRatings && (
-                  <span className="text-sm text-slate-500 tabular-nums">
-                    {fmt(teamSum(2 * k))} – {fmt(teamSum(2 * k + 1))}
+                  <span className="ml-auto font-display text-lg font-bold text-slate-500 tabular-nums">
+                    {fmt(teamSum(2 * k))} <span className="text-slate-400">–</span> {fmt(teamSum(2 * k + 1))}
                   </span>
                 )}
+                <span className="hidden h-px flex-1 bg-slate-100 sm:block" />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {teamCard(2 * k)}
@@ -196,8 +214,10 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
         <div className="grid gap-3 sm:grid-cols-2">{setup.lines.map((_, i) => teamCard(i))}</div>
       )}
       {setup.goalies.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-amber-50 p-3">
-          <h3 className="mb-2 font-semibold text-slate-800">Keepere</h3>
+        <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+          <h3 className="mb-2.5 font-display text-lg leading-none font-bold tracking-wide text-blue-800 uppercase">
+            Keepere
+          </h3>
           <div className="flex flex-wrap gap-1.5">{setup.goalies.map(chip)}</div>
         </div>
       )}

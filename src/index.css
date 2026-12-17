@@ -1,5 +1,47 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
-body {
-  @apply bg-slate-100 text-slate-900 antialiased;
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Barlow Condensed', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Storhamar: natt-marine + gull */
+  --color-ink-950: #050913;
+  --color-ink-900: #0a1120;
+  --color-ink-850: #0e172b;
+  --color-ink-800: #142039;
+  --color-ink-700: #1d2c4c;
+  --color-ink-600: #2a3d66;
+  --color-gold-300: #ffe07a;
+  --color-gold-400: #ffd23f;
+  --color-gold-500: #fdc500;
+  --color-gold-600: #d9a800;
+}
+
+@layer base {
+  html {
+    @apply bg-slate-100 text-ink-900 antialiased;
+    color-scheme: light;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+  body {
+    background:
+      radial-gradient(1200px 500px at 10% -10%, rgb(37 99 235 / 0.06), transparent 60%),
+      radial-gradient(900px 400px at 100% 0%, rgb(253 197 0 / 0.08), transparent 60%), #f1f4f8;
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+  ::selection {
+    @apply bg-gold-400 text-ink-950;
+  }
+  input[type='checkbox'] {
+    @apply size-4 accent-gold-500;
+  }
+  @media print {
+    html,
+    body {
+      background: white;
+      color: black;
+      color-scheme: light;
+    }
+  }
 }

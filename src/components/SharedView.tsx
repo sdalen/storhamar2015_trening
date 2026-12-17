@@ -11,7 +11,12 @@ type Props = {
 }
 
 const formatDate = (iso: string) =>
-  new Date(`${iso}T12:00:00`).toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  new Date(`${iso}T12:00:00`).toLocaleDateString('nb-NO', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
 export function SharedView({ update, onClose }: Props) {
   const [shared, setShared] = useState<SharedTraining | null>(null)
@@ -66,7 +71,7 @@ export function SharedView({ update, onClose }: Props) {
           </>
         }
       >
-        {shared.note && <p className="mb-2 text-sm text-slate-600">{shared.note}</p>}
+        {shared.note && <p className="mb-2 text-sm text-slate-700">{shared.note}</p>}
         <p className="text-sm text-slate-500">
           {shared.players.length} spillere. Denne treningen ligger kun i lenken – ingenting er lagret på nett. Lagrer du
           den, havner den i denne nettleseren.
@@ -92,7 +97,7 @@ export function SharedView({ update, onClose }: Props) {
         </Card>
       ) : (
         <Card title="Oppmøte">
-          <p className="text-sm">{shared.players.map((p) => p.n).join(', ')}</p>
+          <p className="text-sm text-slate-700">{shared.players.map((p) => p.n).join(', ')}</p>
         </Card>
       )}
     </div>

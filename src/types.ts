@@ -16,15 +16,12 @@ export interface Skill {
 /** Kamplag (Storhamar Gul/Blå/Rød/Hvit) */
 export type MatchTeam = 'gul' | 'bla' | 'rod' | 'hvit'
 
-export const MATCH_TEAMS: Record<MatchTeam, { label: string; header: string; badge: string }> = {
-  gul: { label: 'Storhamar Gul', header: 'bg-yellow-300 text-yellow-950', badge: 'bg-yellow-400 text-yellow-950' },
-  bla: { label: 'Storhamar Blå', header: 'bg-blue-800 text-white', badge: 'bg-blue-800 text-white' },
-  rod: { label: 'Storhamar Rød', header: 'bg-red-700 text-white', badge: 'bg-red-700 text-white' },
-  hvit: {
-    label: 'Storhamar Hvit',
-    header: 'bg-white text-slate-900 border-b border-slate-200',
-    badge: 'bg-white text-slate-900 border-2 border-slate-300',
-  },
+/** `swatch` = fargeflate (stripe/prikk), `badge` = draktnummer. */
+export const MATCH_TEAMS: Record<MatchTeam, { label: string; swatch: string; badge: string }> = {
+  gul: { label: 'Storhamar Gul', swatch: 'bg-gold-400', badge: 'bg-gold-400 text-ink-950' },
+  bla: { label: 'Storhamar Blå', swatch: 'bg-blue-600', badge: 'bg-blue-600 text-white' },
+  rod: { label: 'Storhamar Rød', swatch: 'bg-red-600', badge: 'bg-red-600 text-white' },
+  hvit: { label: 'Storhamar Hvit', swatch: 'bg-slate-200', badge: 'bg-white text-ink-950 ring-1 ring-inset ring-slate-300' },
 }
 
 export type StaffRole = 'hovedtrener' | 'trener' | 'materialforvalter'
@@ -64,12 +61,12 @@ export interface Line {
 
 export type TeamColor = 'gul' | 'bla' | 'rod' | 'hvit' | 'svart'
 
-export const TEAM_COLORS: Record<TeamColor, { label: string; header: string }> = {
-  gul: { label: 'Gul', header: 'bg-yellow-300 text-yellow-950' },
-  bla: { label: 'Blå', header: 'bg-blue-600 text-white' },
-  rod: { label: 'Rød', header: 'bg-red-700 text-white' },
-  hvit: { label: 'Hvit', header: 'bg-white text-slate-900 border-b border-slate-200' },
-  svart: { label: 'Svart', header: 'bg-slate-900 text-white' },
+export const TEAM_COLORS: Record<TeamColor, { label: string; swatch: string }> = {
+  gul: { label: 'Gul', swatch: 'bg-gold-400' },
+  bla: { label: 'Blå', swatch: 'bg-blue-600' },
+  rod: { label: 'Rød', swatch: 'bg-red-600' },
+  hvit: { label: 'Hvit', swatch: 'bg-slate-200' },
+  svart: { label: 'Svart', swatch: 'bg-ink-950' },
 }
 
 export interface LineSetup {

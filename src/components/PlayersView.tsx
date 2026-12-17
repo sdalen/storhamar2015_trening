@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { playerRating } from '../lines'
 import type { AppData, MatchTeam, Player, Position } from '../types'
 import { DEFAULT_RATING, MATCH_TEAMS, POSITION_LABELS } from '../types'
-import { Button, Card, RatingBadge, RatingPicker } from './ui'
+import { Button, Card, RatingBadge, RatingPicker, Segmented } from './ui'
+import { INPUT } from './theme'
 
 type Props = {
   data: AppData
@@ -37,10 +38,10 @@ export function PlayersView({ data, update }: Props) {
     ...TEAM_ORDER.map((t) => ({
       key: t,
       label: MATCH_TEAMS[t].label,
-      header: MATCH_TEAMS[t].header,
+      swatch: MATCH_TEAMS[t].swatch,
       players: players.filter((p) => p.team === t),
     })),
-    { key: 'none', label: 'Uten kamplag', header: 'bg-slate-100 text-slate-700', players: players.filter((p) => !p.team) },
+    { key: 'none', label: 'Uten kamplag', swatch: 'bg-slate-500', players: players.filter((p) => !p.team) },
   ].filter((g) => g.players.length > 0)
 
   const patchPlayer = (id: string, patch: (p: Player) => Player) =>
@@ -68,56 +69,64 @@ export function PlayersView({ data, update }: Props) {
 
   return (
     <div className="space-y-4">
-      <Card title={`Spillere (${data.players.length})`}>
-        <form
-          className="mb-4 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            addPlayer()
-          }}
-        >
-          <input
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
-            placeholder="Fornavn på ny spiller"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <Button variant="primary" type="submit" disabled={!newName.trim()}>
-            Legg til
-          </Button>
-        </form>
-
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          <input
-            className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 focus:border-blue-500 focus:outline-none"
-            placeholder="Søk…"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          />
-          <span className="text-slate-500">Sorter:</span>
-          <Button variant={sort === 'number' ? 'primary' : 'secondary'} onClick={() => setSort('number')}>
-            Nummer
-          </Button>
-          <Button variant={sort === 'name' ? 'primary' : 'secondary'} onClick={() => setSort('name')}>
-            Navn
-          </Button>
-          <Button variant={sort === 'rating' ? 'primary' : 'secondary'} onClick={() => setSort('rating')}>
-            Nivå
-          </Button>
+      <Card title="Spillere" description={`${data.players.length} spillere fordelt på kamplag`}>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <form
+            className="flex flex-1 gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              addPlayer()
+            }}
+          >
+            <input
+              className={`${INPUT} min-w-0 flex-1`}
+              placeholder="Fornavn på ny spiller"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+            <Button variant="primary" type="submit" disabled={!newName.trim()}>
+              Legg til
+            </Button>
+          </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              className={`${INPUT} w-40`}
+              placeholder="Søk…"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            <Segmented
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'number', label: 'Nummer' },
+                { value: 'name', label: 'Navn' },
+                { value: 'rating', label: 'Nivå' },
+              ]}
+            />
+          </div>
         </div>
-
       </Card>
 
       {groups.map((g) => (
-        <section key={g.key} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <h2 className={`flex items-center justify-between px-4 py-2.5 font-semibold ${g.header}`}>
-            <span>{g.label}</span>
-            <span className="text-sm font-normal opacity-80">{g.players.length} spillere</span>
+        <section
+          key={g.key}
+          className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.05),0_12px_32px_-16px_rgb(15_23_42/0.15)]"
+        >
+          <span className={`absolute inset-x-0 top-0 h-1.5 ${g.swatch}`} />
+          <span
+            className={`pointer-events-none absolute -top-12 left-10 h-20 w-72 rounded-full opacity-15 blur-3xl ${g.swatch}`}
+          />
+          <h2 className="relative flex items-end justify-between px-5 pt-5 pb-3">
+            <span className="font-display text-2xl leading-none font-bold tracking-wide text-ink-900 uppercase">
+              {g.label}
+            </span>
+            <span className="text-sm text-slate-500 tabular-nums">{g.players.length} spillere</span>
           </h2>
-          <div className="overflow-x-auto px-2 pb-2">
+          <div className="relative overflow-x-auto px-3 pb-3">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                <tr className="border-b border-slate-200/80 text-left text-[11px] font-semibold tracking-[0.12em] text-slate-500 uppercase">
                   <th className="px-2 py-2 text-center">Nr</th>
                   <th className="px-2 py-2">Spiller</th>
                   <th className="px-2 py-2">Posisjon</th>
@@ -132,14 +141,14 @@ export function PlayersView({ data, update }: Props) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {g.players.map((p) => (
-                  <tr key={p.id}>
+                  <tr key={p.id} className="transition hover:bg-slate-50">
                     <td className="px-2 py-2 text-center">
                       <input
                         inputMode="numeric"
                         aria-label="Draktnummer"
                         placeholder="–"
-                        className={`h-9 w-11 rounded-full text-center font-bold placeholder:text-current focus:ring-2 focus:ring-blue-500 focus:outline-none ${
-                          p.team ? MATCH_TEAMS[p.team].badge : 'border border-slate-300 bg-white'
+                        className={`h-8 w-10 rounded-md text-center font-display text-lg font-bold tabular-nums placeholder:text-current focus:ring-2 focus:ring-gold-400 focus:ring-offset-2 focus:ring-offset-white focus:outline-none ${
+                          p.team ? MATCH_TEAMS[p.team].badge : 'bg-slate-100 text-slate-700'
                         }`}
                         value={p.number ?? ''}
                         onChange={(e) => {
@@ -151,20 +160,20 @@ export function PlayersView({ data, update }: Props) {
                     <td className="py-2 pr-2">
                       <div className="flex items-center gap-2">
                         <input
-                          className="w-32 rounded-md border border-transparent px-2 py-1 text-base font-medium hover:border-slate-200 focus:border-blue-500 focus:outline-none"
+                          className="w-36 rounded-md border border-transparent bg-transparent px-2 py-1 text-[15px] font-semibold text-ink-900 hover:border-slate-300 focus:border-gold-400 focus:outline-none"
                           value={p.name}
                           onChange={(e) => patchPlayer(p.id, (x) => ({ ...x, name: e.target.value }))}
                         />
                         {p.keeperNumber !== undefined && (
-                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs whitespace-nowrap text-slate-600">
-                            🥅 nr {p.keeperNumber}
+                          <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-blue-800 ring-1 ring-blue-200 ring-inset">
+                            Keeper #{p.keeperNumber}
                           </span>
                         )}
                       </div>
                     </td>
                     <td className="px-2 py-2">
                       <select
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1"
+                        className={`${INPUT} py-1`}
                         value={p.position}
                         onChange={(e) => patchPlayer(p.id, (x) => ({ ...x, position: e.target.value as Position }))}
                       >

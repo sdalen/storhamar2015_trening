@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react'
 import { generateLines, orderUnansweredLast, setupAsText } from '../lines'
 import { createShareLink } from '../share'
 import type React from 'react'
-import type { AppData, LineMode, LineSetup, Player, Training } from '../types'
+import type { AppData, LineMode, LineSetup, Player, StaffRole, Training } from '../types'
 import { STAFF_ROLES } from '../types'
 import { JerseySheet } from './JerseySheet'
 import { LinesBoard } from './LinesBoard'
-import { Button, Card } from './ui'
+import { SectionNav } from './SectionNav'
+import { Button, Card, Jersey, Label, Note, Segmented } from './ui'
+import { INPUT } from './theme'
 
 type Props = {
   data: AppData
@@ -44,30 +46,35 @@ const STAFF_DND = 'application/x-staff'
 
 type StaffStatus = 'kommer' | 'ubesvart' | 'ikke'
 
+const STAFF_GROUPS: { id: string; title: string; roles: StaffRole[] }[] = [
+  { id: 'sek-trenere', title: 'Trenere', roles: ['hovedtrener', 'trener'] },
+  { id: 'sek-stotte', title: 'Materialforvaltere', roles: ['materialforvalter'] },
+]
+
 const STAFF_ZONES: { status: StaffStatus; label: string; empty: string; box: string; title: string; chip: string }[] = [
   {
     status: 'kommer',
-    label: '✅ Kommer',
+    label: 'Kommer',
     empty: 'Ingen har meldt seg.',
-    box: 'border-emerald-200 bg-emerald-50/40',
-    title: 'text-emerald-900',
-    chip: 'border-emerald-500 bg-emerald-50 text-emerald-900',
+    box: 'border-emerald-200 bg-emerald-50/60',
+    title: 'text-ink-900 before:bg-emerald-400',
+    chip: 'border-slate-200 bg-white text-ink-900 hover:border-slate-400',
   },
   {
     status: 'ubesvart',
-    label: '❔ Ubesvart',
+    label: 'Ubesvart',
     empty: 'Alle har svart.',
-    box: 'border-sky-200 bg-sky-50/40',
-    title: 'text-sky-900',
-    chip: 'border-sky-400 bg-white italic text-sky-900',
+    box: 'border-yellow-300 bg-yellow-50',
+    title: 'text-yellow-800 before:bg-yellow-400',
+    chip: 'border-dashed border-yellow-400 bg-white italic text-slate-800 hover:border-yellow-500',
   },
   {
     status: 'ikke',
-    label: '❌ Avslått',
+    label: 'Avslått',
     empty: 'Ingen har avslått.',
-    box: 'border-slate-200 bg-slate-50',
-    title: 'text-slate-600',
-    chip: 'border-slate-200 bg-white text-slate-500',
+    box: 'border-rose-200 bg-rose-50/70',
+    title: 'text-rose-800 before:bg-rose-400',
+    chip: 'border-rose-200 bg-white/70 text-rose-900/50 hover:border-rose-300 hover:text-rose-900',
   },
 ]
 
@@ -84,39 +91,39 @@ const ZONES: {
 }[] = [
   {
     status: 'kommer',
-    label: '✅ Kommer',
+    label: 'Kommer',
     empty: 'Ingen har meldt seg på.',
-    box: 'border-emerald-200 bg-emerald-50/40',
-    target: 'border-dashed border-emerald-400 bg-emerald-100',
-    title: 'text-emerald-900',
-    chip: 'border-emerald-500 bg-emerald-50 font-medium text-emerald-900',
+    box: 'border-emerald-200 bg-emerald-50/60',
+    target: 'border-dashed border-emerald-400 bg-emerald-50',
+    title: 'text-ink-900 before:bg-emerald-400',
+    chip: 'border-slate-200 bg-white font-medium text-ink-900 hover:border-slate-400',
   },
   {
     status: 'ubesvart',
-    label: '❔ Ubesvart',
+    label: 'Ubesvart',
     empty: 'Dra spillere hit som ikke har svart.',
-    box: 'border-sky-200 bg-sky-50/40',
-    target: 'border-dashed border-sky-400 bg-sky-100',
-    title: 'text-sky-900',
-    chip: 'border-sky-400 bg-white font-semibold italic text-sky-900',
+    box: 'border-yellow-300 bg-yellow-50',
+    target: 'border-dashed border-yellow-400 bg-yellow-100',
+    title: 'text-yellow-800 before:bg-yellow-400',
+    chip: 'border-dashed border-yellow-400 bg-white font-medium italic text-slate-800 hover:border-yellow-500',
   },
   {
     status: 'keeper',
-    label: '🥅 Keeper',
+    label: 'Keeper',
     empty: 'Dra keepere hit. Keepere deles ikke inn i lag.',
-    box: 'border-yellow-300 bg-yellow-100',
-    target: 'border-dashed border-yellow-500 bg-yellow-200',
-    title: 'text-amber-900',
-    chip: 'border-amber-400 bg-white font-medium',
+    box: 'border-blue-200 bg-blue-50/70',
+    target: 'border-dashed border-blue-400 bg-blue-100',
+    title: 'text-blue-800 before:bg-blue-400',
+    chip: 'border-blue-200 bg-white font-medium text-ink-900 hover:border-blue-400',
   },
   {
     status: 'ikke',
-    label: '❌ Avslått',
+    label: 'Avslått',
     empty: 'Ingen har avslått.',
-    box: 'border-slate-200 bg-slate-50',
-    target: 'border-dashed border-slate-400 bg-slate-100',
-    title: 'text-slate-600',
-    chip: 'border-slate-200 bg-white text-slate-500',
+    box: 'border-rose-200 bg-rose-50/70',
+    target: 'border-dashed border-rose-400 bg-rose-100',
+    title: 'text-rose-800 before:bg-rose-400',
+    chip: 'border-rose-200 bg-white/70 text-rose-900/50 hover:border-rose-300 hover:text-rose-900',
   },
 ]
 
@@ -158,44 +165,50 @@ export function TrainingsView({ data, update }: Props) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[16rem_1fr]">
-      <Card
-        title="Treninger"
-        actions={
-          <Button variant="primary" onClick={createTraining}>
-            + Ny
-          </Button>
-        }
-      >
-        {sorted.length === 0 ? (
-          <p className="text-sm text-slate-500">Ingen treninger ennå. Trykk «+ Ny» for å starte.</p>
-        ) : (
-          <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
-            {sorted.map((t) => (
-              <li key={t.id} className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(t.id)}
-                  className={`w-full rounded-lg px-3 py-2 text-left text-sm transition ${
-                    t.id === selectedId ? 'bg-blue-700 text-white' : 'hover:bg-slate-100'
-                  }`}
-                >
-                  <div className="font-medium capitalize">{formatDate(t.date)}</div>
-                  <div className={`text-xs ${t.id === selectedId ? 'text-blue-100' : 'text-slate-500'}`}>
-                    {t.attendees.length} spillere{t.note ? ` · ${t.note}` : ''}
-                  </div>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+    <div className="grid items-start gap-5 lg:grid-cols-[16rem_1fr]">
+      <div className="lg:sticky lg:top-[calc(var(--header-h,64px)+16px)]">
+        <Card
+          title="Treninger"
+          actions={
+            <Button variant="primary" onClick={createTraining} className="h-8 px-3">
+              + Ny
+            </Button>
+          }
+        >
+          {sorted.length === 0 ? (
+            <p className="text-sm text-slate-500">Ingen treninger ennå. Trykk «+ Ny» for å starte.</p>
+          ) : (
+            <ul className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
+              {sorted.map((t) => (
+                <li key={t.id} className="shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedId(t.id)}
+                    className={`relative w-full rounded-lg px-3 py-2.5 text-left text-sm transition ${
+                      t.id === selectedId
+                        ? 'bg-gold-400/10 text-ink-900 ring-1 ring-gold-400/40 ring-inset'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-ink-900'
+                    }`}
+                  >
+                    <div className="font-display text-base leading-5 font-bold tracking-wide uppercase">
+                      {formatDate(t.date)}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-500">
+                      {t.attendees.length} spillere{t.note ? ` · ${t.note}` : ''}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
 
       {training ? (
         <TrainingDetail key={training.id} training={training} data={data} update={update} onDelete={deleteTraining} />
       ) : (
         <Card>
-          <p className="text-sm text-slate-500">Velg eller opprett en trening.</p>
+          <p className="py-10 text-center text-sm text-slate-500">Velg eller opprett en trening.</p>
         </Card>
       )}
     </div>
@@ -304,7 +317,7 @@ function TrainingDetail({
     return (
       <div
         key={z.status}
-        className={`rounded-xl border-2 p-3 transition ${isTarget ? z.target : z.box}`}
+        className={`rounded-xl border p-3.5 transition ${isTarget ? z.target : z.box}`}
         onDragOver={drop.onDragOver}
         onDrop={(e) => {
           if (nested) e.stopPropagation()
@@ -314,12 +327,14 @@ function TrainingDetail({
         <div className={aside ? 'flex flex-col gap-3 lg:flex-row' : ''}>
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <h3 className={`text-sm font-semibold ${z.title}`}>
-                {z.label} ({ids.length})
+              <h3
+                className={`flex items-center gap-2 font-display text-base font-bold tracking-wide uppercase before:size-2 before:rounded-full before:content-[''] ${z.title}`}
+              >
+                {z.label} <span className="text-slate-500 tabular-nums">{ids.length}</span>
               </h3>
               {z.status !== 'kommer' && (
                 <select
-                  className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                  className={`${INPUT} max-w-full py-1 text-xs`}
                   value=""
                   onChange={(e) => e.target.value && setStatus(e.target.value, z.status)}
                 >
@@ -335,7 +350,7 @@ function TrainingDetail({
               )}
             </div>
             {ids.length === 0 ? (
-              <p className="text-xs text-slate-400">{z.empty}</p>
+              <p className="text-xs text-slate-500">{z.empty}</p>
             ) : (
               <div className={`grid gap-1.5 ${cols}`}>
                 {ids.map((id) => {
@@ -347,17 +362,15 @@ function TrainingDetail({
                       {...dragProps(id)}
                       onClick={() => setStatus(id, z.status === 'kommer' ? 'ikke' : 'kommer')}
                       title={z.status === 'kommer' ? 'Trykk: avslått' : 'Trykk: kommer'}
-                      className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
+                      className={`flex cursor-grab items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition ${
                         dragId === id ? 'opacity-40 ' : ''
                       }${z.chip}`}
                     >
-                      <span
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                          checked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white'
-                        }`}
-                      >
-                        {checked ? '✓' : z.status === 'ubesvart' ? '?' : ''}
-                      </span>
+                      <Jersey
+                        team={playersById.get(id)?.team}
+                        label={playersById.get(id)?.number ?? '–'}
+                        className={checked || z.status === 'ubesvart' ? '' : 'opacity-35'}
+                      />
                       <span className="truncate">{playersById.get(id)?.name ?? '?'}</span>
                     </button>
                   )
@@ -447,8 +460,19 @@ function TrainingDetail({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <SectionNav
+        sections={[
+          { id: 'sek-trening', label: 'Trening' },
+          { id: 'sek-oppmote', label: 'Oppmøte' },
+          { id: 'sek-trenere', label: 'Trenere' },
+          { id: 'sek-stotte', label: 'Materialforvaltere' },
+          { id: 'sek-del', label: 'Del inn i lag' },
+          ...(setup ? [{ id: 'sek-lag', label: 'Lagene' }] : []),
+        ]}
+      />
       <Card
+        id="sek-trening"
         title="Trening"
         actions={
           <Button variant="danger" onClick={() => onDelete(training)}>
@@ -458,29 +482,29 @@ function TrainingDetail({
       >
         <div className="flex flex-wrap gap-3">
           <label className="text-sm">
-            <span className="mb-1 block text-slate-500">Dato</span>
+            <Label>Dato</Label>
             <input
               type="date"
-              className="rounded-lg border border-slate-300 px-3 py-1.5"
+              className={INPUT}
               value={training.date}
               onChange={(e) => e.target.value && patch((t) => ({ ...t, date: e.target.value }))}
             />
           </label>
           <label className="min-w-48 flex-1 text-sm">
-            <span className="mb-1 block text-slate-500">Notat</span>
+            <Label>Notat</Label>
             <input
-              className="w-full rounded-lg border border-slate-300 px-3 py-1.5"
+              className={`${INPUT} w-full`}
               placeholder="f.eks. istid 18:00, hall B"
               value={training.note}
               onChange={(e) => patch((t) => ({ ...t, note: e.target.value }))}
             />
           </label>
         </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-sm">
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-200/80 pt-4 text-sm">
           <Button onClick={copyShareLink} disabled={attending.size === 0}>
-            {linkCopied ? 'Lenke kopiert ✓' : '🔗 Kopier delingslenke'}
+            {linkCopied ? 'Lenke kopiert ✓' : 'Kopier delingslenke'}
           </Button>
-          <label className="flex items-center gap-2 text-slate-600">
+          <label className="flex items-center gap-2 text-slate-700 select-none">
             <input type="checkbox" checked={shareRatings} onChange={(e) => setShareRatings(e.target.checked)} />
             Ta med nivå
           </label>
@@ -491,14 +515,9 @@ function TrainingDetail({
       </Card>
 
       <Card
-        title={
-          <>
-            Oppmøte{' '}
-            <span className="font-normal text-slate-500">
-              ({attending.size - unanswered.length} kommer · {unanswered.length} ubesvart)
-            </span>
-          </>
-        }
+        id="sek-oppmote"
+        title="Oppmøte"
+        description={`${attending.size - unanswered.length} kommer · ${unanswered.length} ubesvart · ${goalies.length} keepere`}
         actions={
           <>
             <Button onClick={() => setAll('kommer')}>Alle kommer</Button>
@@ -507,7 +526,7 @@ function TrainingDetail({
           </>
         }
       >
-        <p className="mb-3 text-xs text-slate-500">
+        <p className="mb-4 text-sm text-slate-500">
           Dra spillere mellom feltene, eller trykk for å hake av/på. Ubesvarte tas med i inndelingen, men står sist på
           laget med uthevet skrift.
         </p>
@@ -524,101 +543,100 @@ function TrainingDetail({
         </div>
       </Card>
 
-      <Card
-        title={
-          <>
-            Trenere og støtteapparat{' '}
-            <span className="font-normal text-slate-500">
-              ({staffComing.size - staffUnanswered.size} kommer · {staffUnanswered.size} ubesvart)
-            </span>
-          </>
-        }
-      >
-        <div className="grid gap-3 md:grid-cols-3">
-          {STAFF_ZONES.map((z) => {
-            const list = staff.filter((st) => staffStatus(st.id) === z.status)
-            const isTarget = staffDrag !== null && staffStatus(staffDrag) !== z.status
-            return (
-              <div
-                key={z.status}
-                className={`rounded-xl border-2 p-3 transition ${isTarget ? 'border-dashed border-blue-400 bg-blue-50' : z.box}`}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  const id = e.dataTransfer.getData(STAFF_DND)
-                  if (id) setStaffStatus(id, z.status)
-                  setStaffDrag(null)
-                }}
-              >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className={`text-sm font-semibold ${z.title}`}>
-                    {z.label} ({list.length})
-                  </h3>
-                  {z.status !== 'kommer' && (
-                    <select
-                      className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
-                      value=""
-                      onChange={(e) => e.target.value && setStaffStatus(e.target.value, z.status)}
-                    >
-                      <option value="">+ Flytt hit…</option>
-                      {staff
-                        .filter((st) => staffStatus(st.id) !== z.status)
-                        .map((st) => (
-                          <option key={st.id} value={st.id}>
-                            {st.name}
-                          </option>
-                        ))}
-                    </select>
-                  )}
-                </div>
-                {list.length === 0 ? (
-                  <p className="text-xs text-slate-400">{z.empty}</p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {list.map((st) => (
-                      <button
-                        key={st.id}
-                        type="button"
-                        draggable
-                        onDragStart={(e) => {
-                          e.dataTransfer.setData(STAFF_DND, st.id)
-                          e.dataTransfer.effectAllowed = 'move'
-                          setStaffDrag(st.id)
-                        }}
-                        onDragEnd={() => setStaffDrag(null)}
-                        onClick={() => setStaffStatus(st.id, z.status === 'kommer' ? 'ikke' : 'kommer')}
-                        title={z.status === 'kommer' ? 'Trykk: avslått' : 'Trykk: kommer'}
-                        className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition ${
-                          staffDrag === st.id ? 'opacity-40 ' : ''
-                        }${z.chip}`}
+      {STAFF_GROUPS.map((g) => {
+        const members = staff.filter((st) => g.roles.includes(st.role))
+        if (members.length === 0) return null
+        const coming = members.filter((st) => staffStatus(st.id) !== 'ikke').length
+        const unans = members.filter((st) => staffStatus(st.id) === 'ubesvart').length
+        return (
+          <Card key={g.id} id={g.id} title={g.title} description={`${coming - unans} kommer · ${unans} ubesvart`}>
+            <div className="grid gap-3 md:grid-cols-3">
+              {STAFF_ZONES.map((z) => {
+                const list = members.filter((st) => staffStatus(st.id) === z.status)
+                const isTarget = staffDrag !== null && staffStatus(staffDrag) !== z.status
+                return (
+                  <div
+                    key={z.status}
+                    className={`rounded-xl border p-3.5 transition ${isTarget ? 'border-dashed border-slate-300 bg-slate-50' : z.box}`}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      const id = e.dataTransfer.getData(STAFF_DND)
+                      if (id) setStaffStatus(id, z.status)
+                      setStaffDrag(null)
+                    }}
+                  >
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <h3
+                        className={`flex items-center gap-2 font-display text-base font-bold tracking-wide uppercase before:size-2 before:rounded-full before:content-[''] ${z.title}`}
                       >
-                        <span
-                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                            z.status === 'kommer'
-                              ? 'border-emerald-600 bg-emerald-600 text-white'
-                              : 'border-slate-300 bg-white'
-                          }`}
+                        {z.label} <span className="text-slate-500 tabular-nums">{list.length}</span>
+                      </h3>
+                      {z.status !== 'kommer' && (
+                        <select
+                          className={`${INPUT} max-w-full py-1 text-xs`}
+                          value=""
+                          onChange={(e) => e.target.value && setStaffStatus(e.target.value, z.status)}
                         >
-                          {z.status === 'kommer' ? '✓' : z.status === 'ubesvart' ? '?' : ''}
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium">{st.name}</span>
-                          <span className="block truncate text-xs opacity-70">{STAFF_ROLES[st.role]}</span>
-                        </span>
-                      </button>
-                    ))}
+                          <option value="">+ Flytt hit…</option>
+                          {members
+                            .filter((st) => staffStatus(st.id) !== z.status)
+                            .map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {st.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
+                    </div>
+                    {list.length === 0 ? (
+                      <p className="text-xs text-slate-500">{z.empty}</p>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {list.map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData(STAFF_DND, st.id)
+                              e.dataTransfer.effectAllowed = 'move'
+                              setStaffDrag(st.id)
+                            }}
+                            onDragEnd={() => setStaffDrag(null)}
+                            onClick={() => setStaffStatus(st.id, z.status === 'kommer' ? 'ikke' : 'kommer')}
+                            title={z.status === 'kommer' ? 'Trykk: avslått' : 'Trykk: kommer'}
+                            className={`flex cursor-grab items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition ${
+                              staffDrag === st.id ? 'opacity-40 ' : ''
+                            }${z.chip}`}
+                          >
+                            <span
+                              className={`flex size-7 shrink-0 items-center justify-center rounded-full font-display text-sm font-bold ${
+                                z.status === 'ikke' ? 'bg-slate-50 text-slate-500' : 'bg-slate-100 text-ink-900'
+                              }`}
+                            >
+                              {st.name.slice(0, 1)}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block truncate font-medium">{st.name}</span>
+                              <span className="block truncate text-xs opacity-70">{STAFF_ROLES[st.role]}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      </Card>
+                )
+              })}
+            </div>
+          </Card>
+        )
+      })}
 
-      <Card title="Del inn i lag">
+      <Card id="sek-del" title="Del inn i lag">
         <div className="space-y-4">
           <div>
-            <div className="mb-1.5 text-sm text-slate-500">Hurtigvalg</div>
+            <Label>Hurtigvalg</Label>
             <div className="flex flex-wrap gap-2">
               {PRESETS.map((p) => (
                 <Button
@@ -632,21 +650,25 @@ function TrainingDetail({
               ))}
             </div>
           </div>
-          <hr className="border-slate-100" />
-          <div className="text-sm text-slate-500">Eller velg selv</div>
-          <div className="flex flex-wrap gap-2">
+          <hr className="border-slate-200/80" />
+          <Label>Eller velg selv</Label>
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
             {MODES.map((m) => (
               <button
                 key={m.id}
                 type="button"
                 onClick={() => setMode(m.id)}
-                className={`rounded-xl border px-3 py-2 text-left transition ${
+                className={`rounded-xl border px-3.5 py-2.5 text-left transition ${
                   mode === m.id
-                    ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
-                    : 'border-slate-200 hover:border-slate-400'
+                    ? 'border-gold-400/70 bg-gold-400/10 ring-1 ring-gold-400/70'
+                    : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
                 }`}
               >
-                <div className="text-sm font-semibold">{m.label}</div>
+                <div
+                  className={`font-display text-base font-bold tracking-wide uppercase ${mode === m.id ? 'text-yellow-800' : 'text-ink-900'}`}
+                >
+                  {m.label}
+                </div>
                 <div className="text-xs text-slate-500">{m.help}</div>
               </button>
             ))}
@@ -655,29 +677,18 @@ function TrainingDetail({
           <div className="flex flex-wrap items-end gap-4 text-sm">
             {mode !== 'match' && (
               <label>
-                <span className="mb-1 block text-slate-500">{mode === 'level' ? 'Antall nivåer' : 'Antall lag'}</span>
-                <div className="inline-flex overflow-hidden rounded-lg border border-slate-300">
-                  {[2, 3, 4, 5, 6].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setLineCount(n)}
-                      className={`w-9 py-1.5 ${lineCount === n ? 'bg-blue-700 text-white' : 'bg-white hover:bg-slate-50'}`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
+                <Label>{mode === 'level' ? 'Antall nivåer' : 'Antall lag'}</Label>
+                <Segmented
+                  value={lineCount}
+                  onChange={setLineCount}
+                  options={[2, 3, 4, 5, 6].map((n) => ({ value: n, label: n }))}
+                />
               </label>
             )}
             {skills.length > 1 && (
               <label>
-                <span className="mb-1 block text-slate-500">Basert på</span>
-                <select
-                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
-                  value={basis}
-                  onChange={(e) => setBasis(e.target.value)}
-                >
+                <Label>Basert på</Label>
+                <select className={INPUT} value={basis} onChange={(e) => setBasis(e.target.value)}>
                   <option value="avg">Snitt av alle ferdigheter</option>
                   {skills.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -687,7 +698,7 @@ function TrainingDetail({
                 </select>
               </label>
             )}
-            <label className="flex items-center gap-2 pb-1.5">
+            <label className="flex items-center gap-2 pb-2 text-slate-700 select-none">
               <input type="checkbox" checked={usePositions} onChange={(e) => setUsePositions(e.target.checked)} />
               Del i forwards/backer
             </label>
@@ -706,7 +717,7 @@ function TrainingDetail({
               <>
                 <Button onClick={() => setShowRatings((v) => !v)}>{showRatings ? 'Skjul nivå' : 'Vis nivå'}</Button>
                 <Button onClick={copyText}>{copied ? 'Kopiert ✓' : 'Kopier som tekst'}</Button>
-                <Button onClick={printJerseys}>🖨️ Drakter (PDF)</Button>
+                <Button onClick={printJerseys}>Drakter (PDF)</Button>
                 <Button variant="ghost" onClick={() => patch((t) => ({ ...t, lineSetup: undefined }))}>
                   Fjern
                 </Button>
@@ -715,9 +726,9 @@ function TrainingDetail({
           </div>
 
           {outOfSync && (
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <Note tone="warning">
               Oppmøte eller keepere er endret etter at lagene ble laget. Trykk «Del inn på nytt» for å oppdatere.
-            </p>
+            </Note>
           )}
 
           {setup && (
@@ -731,14 +742,16 @@ function TrainingDetail({
           )}
 
           {setup && (
-            <LinesBoard
-              setup={setup}
-              playersById={playersById}
-              skills={skills}
-              showRatings={showRatings}
-              unanswered={unansweredSet}
-              onChange={setSetup}
-            />
+            <div id="sek-lag">
+              <LinesBoard
+                setup={setup}
+                playersById={playersById}
+                skills={skills}
+                showRatings={showRatings}
+                unanswered={unansweredSet}
+                onChange={setSetup}
+              />
+            </div>
           )}
         </div>
       </Card>
