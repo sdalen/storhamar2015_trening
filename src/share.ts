@@ -14,7 +14,7 @@ export interface SharedTraining {
   date: string
   note: string
   /** Spillere som deltar: navn og (valgfritt) nivå */
-  players: { n: string; r?: number }[]
+  players: { n: string; r?: number; u?: 1 }[]
   /** Oppsett der spillere er referert med indeks i `players` */
   setup?: Omit<LineSetup, 'lines' | 'goalies'> & { lines: { f: number[]; b: number[] }[]; goalies: number[] }
 }
@@ -47,7 +47,10 @@ export async function createShareLink(training: Training, data: AppData, include
     note: training.note,
     players: ids.map((id) => {
       const p = byId.get(id)!
-      return includeRatings ? { n: p.name, r: Math.round(playerRating(p, basis, data.skills) * 10) / 10 } : { n: p.name }
+      const entry: SharedTraining['players'][number] = { n: p.name }
+      if (includeRatings) entry.r = Math.round(playerRating(p, basis, data.skills) * 10) / 10
+      if (training.unanswered?.includes(id)) entry.u = 1
+      return entry
     }),
   }
   const s = training.lineSetup
@@ -76,7 +79,11 @@ export async function readSharedHash(): Promise<SharedTraining> {
 export const SHARED_SKILL = 'delt'
 
 /** Gjør en delt trening om til spillere + oppsett som kan vises med LinesBoard. */
-export function sharedToView(shared: SharedTraining): { players: Player[]; setup?: LineSetup } {
+export function sharedToView(shared: SharedTraining): {
+  players: Player[]
+  setup?: LineSetup
+  unanswered: Set<string>
+} {
   const players: Player[] = shared.players.map((p, i) => ({
     id: `s${i}`,
     name: p.n,
@@ -91,7 +98,8 @@ export function sharedToView(shared: SharedTraining): { players: Player[]; setup
     lines: s.lines.map((l) => ({ forwards: l.f.map(id), backs: l.b.map(id) })),
     goalies: s.goalies.map(id),
   }
-  return { players, setup }
+  const unanswered = new Set(shared.players.flatMap((p, i) => (p.u ? [`s${i}`] : [])))
+  return { players, setup, unanswered }
 }
 
 /** Legger den delte treningen inn i egne data. Spillere kobles på navn; ukjente opprettes. */
@@ -118,6 +126,7 @@ export function importShared(shared: SharedTraining, setup: LineSetup | undefine
     date: shared.date,
     note: shared.note,
     attendees: [...map.values()],
+    unanswered: shared.players.flatMap((p, i) => (p.u ? [map.get(`s${i}`)!] : [])),
     lineSetup: setup && {
       ...setup,
       basis: data.skills.length > 1 ? 'avg' : (data.skills[0]?.id ?? 'avg'),

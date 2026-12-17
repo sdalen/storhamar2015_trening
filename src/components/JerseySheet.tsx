@@ -7,6 +7,7 @@ type Props = {
   playersById: Map<string, Player>
   title: string
   note: string
+  unanswered?: Set<string>
 }
 
 const SWATCH: Record<TeamColor, string> = {
@@ -21,15 +22,21 @@ const SWATCH: Record<TeamColor, string> = {
  * Utskriftsark for draktutdeling: lag gruppert per kamp med farge, uten nivå eller vurderinger.
  * Rendres kun ved utskrift (print:block); resten av appen skjules med print:hidden.
  */
-export function JerseySheet({ setup, playersById, title, note }: Props) {
-  const names = (ids: string[]) =>
-    ids.map((id) => playersById.get(id)?.name ?? '?').sort((a, b) => a.localeCompare(b, 'nb'))
+export function JerseySheet({ setup, playersById, title, note, unanswered }: Props) {
+  const name = (id: string) => playersById.get(id)?.name ?? '?'
+  const names = (ids: string[]) => ids.map(name).sort((a, b) => a.localeCompare(b, 'nb'))
+  /** Svarte først (alfabetisk), deretter ubesvarte (alfabetisk) */
+  const teamIds = (ids: string[]) =>
+    [...ids].sort(
+      (a, b) =>
+        Number(!!unanswered?.has(a)) - Number(!!unanswered?.has(b)) || name(a).localeCompare(name(b), 'nb'),
+    )
 
   const teamBox = (i: number) => {
     const line = setup.lines[i]
     if (!line) return null
     const color = setup.colors?.[i]
-    const list = names([...line.forwards, ...line.backs])
+    const list = teamIds([...line.forwards, ...line.backs])
     return (
       <section key={i} className="break-inside-avoid overflow-hidden rounded-xl border border-slate-300">
         <h3
@@ -39,8 +46,11 @@ export function JerseySheet({ setup, playersById, title, note }: Props) {
           <span className="text-sm font-normal">{list.length} drakter</span>
         </h3>
         <ol className="list-inside list-decimal space-y-0.5 px-4 py-2">
-          {list.map((n, k) => (
-            <li key={k}>{n}</li>
+          {list.map((id) => (
+            <li key={id} className={unanswered?.has(id) ? 'font-bold italic' : ''}>
+              {name(id)}
+              {unanswered?.has(id) && ' (ikke svart)'}
+            </li>
           ))}
         </ol>
       </section>

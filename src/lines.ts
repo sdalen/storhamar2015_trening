@@ -271,6 +271,22 @@ export function movePlayer(setup: LineSetup, id: string, line: number, role: 'fo
   return copy
 }
 
+/** Ubesvarte spillere sist på hvert lag (stabil rekkefølge ellers). */
+export function unansweredLast(ids: string[], unanswered?: Set<string>): string[] {
+  if (!unanswered?.size) return ids
+  return [...ids].sort((a, b) => Number(unanswered.has(a)) - Number(unanswered.has(b)))
+}
+
+export function orderUnansweredLast(setup: LineSetup, unanswered?: Set<string>): LineSetup {
+  return {
+    ...setup,
+    lines: setup.lines.map((l) => ({
+      forwards: unansweredLast(l.forwards, unanswered),
+      backs: unansweredLast(l.backs, unanswered),
+    })),
+  }
+}
+
 export function setupAsText(setup: LineSetup, nameOf: (id: string) => string, title: string): string {
   const rows = [title]
   const team = (i: number) => {

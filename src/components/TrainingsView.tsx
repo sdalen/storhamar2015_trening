@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { generateLines, setupAsText } from '../lines'
+import { generateLines, orderUnansweredLast, setupAsText } from '../lines'
 import { createShareLink } from '../share'
 import type React from 'react'
 import type { AppData, LineMode, LineSetup, Player, Training } from '../types'
+import { STAFF_ROLES } from '../types'
 import { JerseySheet } from './JerseySheet'
 import { LinesBoard } from './LinesBoard'
 import { Button, Card } from './ui'
@@ -39,6 +40,86 @@ const PRESETS: { label: string; mode: LineMode; count: number }[] = [
   { label: '2 like lag', mode: 'balanced', count: 2 },
 ]
 
+const STAFF_DND = 'application/x-staff'
+
+type StaffStatus = 'kommer' | 'ubesvart' | 'ikke'
+
+const STAFF_ZONES: { status: StaffStatus; label: string; empty: string; box: string; title: string; chip: string }[] = [
+  {
+    status: 'kommer',
+    label: '✅ Kommer',
+    empty: 'Ingen har meldt seg.',
+    box: 'border-emerald-200 bg-emerald-50/40',
+    title: 'text-emerald-900',
+    chip: 'border-emerald-500 bg-emerald-50 text-emerald-900',
+  },
+  {
+    status: 'ubesvart',
+    label: '❔ Ubesvart',
+    empty: 'Alle har svart.',
+    box: 'border-sky-200 bg-sky-50/40',
+    title: 'text-sky-900',
+    chip: 'border-sky-400 bg-white italic text-sky-900',
+  },
+  {
+    status: 'ikke',
+    label: '❌ Avslått',
+    empty: 'Ingen har avslått.',
+    box: 'border-slate-200 bg-slate-50',
+    title: 'text-slate-600',
+    chip: 'border-slate-200 bg-white text-slate-500',
+  },
+]
+
+type Status = 'kommer' | 'ubesvart' | 'ikke' | 'keeper'
+
+const ZONES: {
+  status: Status
+  label: string
+  empty: string
+  box: string
+  target: string
+  title: string
+  chip: string
+}[] = [
+  {
+    status: 'kommer',
+    label: '✅ Kommer',
+    empty: 'Ingen har meldt seg på.',
+    box: 'border-emerald-200 bg-emerald-50/40',
+    target: 'border-dashed border-emerald-400 bg-emerald-100',
+    title: 'text-emerald-900',
+    chip: 'border-emerald-500 bg-emerald-50 font-medium text-emerald-900',
+  },
+  {
+    status: 'ubesvart',
+    label: '❔ Ubesvart',
+    empty: 'Dra spillere hit som ikke har svart.',
+    box: 'border-sky-200 bg-sky-50/40',
+    target: 'border-dashed border-sky-400 bg-sky-100',
+    title: 'text-sky-900',
+    chip: 'border-sky-400 bg-white font-semibold italic text-sky-900',
+  },
+  {
+    status: 'keeper',
+    label: '🥅 Keeper',
+    empty: 'Dra keepere hit. Keepere deles ikke inn i lag.',
+    box: 'border-yellow-300 bg-yellow-100',
+    target: 'border-dashed border-yellow-500 bg-yellow-200',
+    title: 'text-amber-900',
+    chip: 'border-amber-400 bg-white font-medium',
+  },
+  {
+    status: 'ikke',
+    label: '❌ Avslått',
+    empty: 'Ingen har avslått.',
+    box: 'border-slate-200 bg-slate-50',
+    target: 'border-dashed border-slate-400 bg-slate-100',
+    title: 'text-slate-600',
+    chip: 'border-slate-200 bg-white text-slate-500',
+  },
+]
+
 const today = () => new Date().toISOString().slice(0, 10)
 
 const formatDate = (iso: string) =>
@@ -61,6 +142,7 @@ export function TrainingsView({ data, update }: Props) {
       note: '',
       attendees: data.players.map((p) => p.id),
       goalies: data.players.filter((p) => p.position === 'K').map((p) => p.id),
+      staffComing: (data.staff ?? []).map((s) => s.id),
     }
     update((d) => ({ ...d, trainings: [...d.trainings, t] }))
     setSelectedId(t.id)
@@ -161,19 +243,36 @@ function TrainingDetail({
   const goalieSet = new Set(goalies)
   const [dragId, setDragId] = useState<string | null>(null)
 
-  const toggle = (id: string) =>
-    patch((t) => ({
-      ...t,
-      attendees: t.attendees.includes(id) ? t.attendees.filter((x) => x !== id) : [...t.attendees, id],
-      goalies: goalies.filter((x) => x !== id),
-    }))
+  const unanswered = (training.unanswered ?? []).filter((id) => attending.has(id) && !goalieSet.has(id))
+  const unansweredSet = new Set(unanswered)
 
-  const setGoalie = (id: string, on: boolean) =>
-    patch((t) => ({
-      ...t,
-      attendees: t.attendees.includes(id) ? t.attendees : [...t.attendees, id],
-      goalies: on ? [...goalies.filter((x) => x !== id), id] : goalies.filter((x) => x !== id),
-    }))
+  const statusOf = (id: string): Status =>
+    goalieSet.has(id) ? 'keeper' : unansweredSet.has(id) ? 'ubesvart' : attending.has(id) ? 'kommer' : 'ikke'
+
+  /** Flytter en spiller til en oppmøtestatus. `attendees` = alle som deltar i inndelingen (kommer, ubesvart, keeper). */
+  const setStatus = (id: string, status: Status) =>
+    patch((t) => {
+      const without = (ids: string[]) => ids.filter((x) => x !== id)
+      const inAttendees = status !== 'ikke'
+      return {
+        ...t,
+        attendees: inAttendees ? [...without(t.attendees), id] : without(t.attendees),
+        goalies: status === 'keeper' ? [...without(goalies), id] : without(goalies),
+        unanswered: status === 'ubesvart' ? [...without(unanswered), id] : without(unanswered),
+      }
+    })
+
+  const setAll = (status: Status) =>
+    patch((t) => {
+      const ids = players.map((p) => p.id)
+      const keep = status === 'ikke' ? [] : goalies
+      return {
+        ...t,
+        attendees: status === 'ikke' ? [] : ids,
+        goalies: keep,
+        unanswered: status === 'ubesvart' ? ids.filter((id) => !keep.includes(id)) : [],
+      }
+    })
 
   const dragProps = (id: string) => ({
     draggable: true,
@@ -185,15 +284,114 @@ function TrainingDetail({
     onDragEnd: () => setDragId(null),
   })
 
-  const dropTo = (on: boolean) => ({
+  const dropTo = (status: Status) => ({
     onDragOver: (e: React.DragEvent) => e.preventDefault(),
     onDrop: (e: React.DragEvent) => {
       e.preventDefault()
       const id = e.dataTransfer.getData('text/plain')
-      if (id && playersById.has(id)) setGoalie(id, on)
+      if (id && playersById.has(id)) setStatus(id, status)
       setDragId(null)
     },
   })
+
+  const zone = (status: Status) => ZONES.find((z) => z.status === status)!
+
+  /** Ett oppmøtefelt. `aside` legges til høyre (brukes for keeper inni «Kommer»). */
+  const zoneBox = (z: (typeof ZONES)[number], cols: string, aside: React.ReactNode = null, nested = false) => {
+    const ids = players.filter((p) => statusOf(p.id) === z.status).map((p) => p.id)
+    const isTarget = dragId !== null && statusOf(dragId) !== z.status
+    const drop = dropTo(z.status)
+    return (
+      <div
+        key={z.status}
+        className={`rounded-xl border-2 p-3 transition ${isTarget ? z.target : z.box}`}
+        onDragOver={drop.onDragOver}
+        onDrop={(e) => {
+          if (nested) e.stopPropagation()
+          drop.onDrop(e)
+        }}
+      >
+        <div className={aside ? 'flex flex-col gap-3 lg:flex-row' : ''}>
+          <div className="min-w-0 flex-1">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className={`text-sm font-semibold ${z.title}`}>
+                {z.label} ({ids.length})
+              </h3>
+              {z.status !== 'kommer' && (
+                <select
+                  className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                  value=""
+                  onChange={(e) => e.target.value && setStatus(e.target.value, z.status)}
+                >
+                  <option value="">+ Flytt hit…</option>
+                  {players
+                    .filter((p) => statusOf(p.id) !== z.status)
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                </select>
+              )}
+            </div>
+            {ids.length === 0 ? (
+              <p className="text-xs text-slate-400">{z.empty}</p>
+            ) : (
+              <div className={`grid gap-1.5 ${cols}`}>
+                {ids.map((id) => {
+                  const checked = z.status === 'kommer' || z.status === 'keeper'
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      {...dragProps(id)}
+                      onClick={() => setStatus(id, z.status === 'kommer' ? 'ikke' : 'kommer')}
+                      title={z.status === 'kommer' ? 'Trykk: avslått' : 'Trykk: kommer'}
+                      className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
+                        dragId === id ? 'opacity-40 ' : ''
+                      }${z.chip}`}
+                    >
+                      <span
+                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
+                          checked ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white'
+                        }`}
+                      >
+                        {checked ? '✓' : z.status === 'ubesvart' ? '?' : ''}
+                      </span>
+                      <span className="truncate">{playersById.get(id)?.name ?? '?'}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+          {aside}
+        </div>
+      </div>
+    )
+  }
+
+  const ROLE_ORDER = Object.keys(STAFF_ROLES)
+  const staff = [...(data.staff ?? [])].sort(
+    (a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name, 'nb'),
+  )
+  // Ikke satt = alle kommer
+  const staffComing = new Set(training.staffComing ?? staff.map((st) => st.id))
+  const [staffDrag, setStaffDrag] = useState<string | null>(null)
+  const staffUnanswered = new Set((training.staffUnanswered ?? []).filter((id) => staffComing.has(id)))
+  const staffStatus = (id: string): StaffStatus =>
+    staffUnanswered.has(id) ? 'ubesvart' : staffComing.has(id) ? 'kommer' : 'ikke'
+  /** `staffComing` = kommer + ubesvart; `staffUnanswered` ⊆ staffComing */
+  const setStaffStatus = (id: string, status: StaffStatus) =>
+    patch((t) => {
+      const coming = [...staffComing].filter((x) => x !== id)
+      const unanswered = [...staffUnanswered].filter((x) => x !== id)
+      return {
+        ...t,
+        staffComing: status === 'ikke' ? coming : [...coming, id],
+        staffUnanswered: status === 'ubesvart' ? [...unanswered, id] : unanswered,
+      }
+    })
 
   const generate = (m: LineMode = mode, count: number = lineCount) => {
     setMode(m)
@@ -238,7 +436,11 @@ function TrainingDetail({
 
   const copyText = async () => {
     if (!setup) return
-    const text = setupAsText(setup, (id) => playersById.get(id)?.name ?? '?', `Lag ${formatDate(training.date)}`)
+    const text = setupAsText(
+      orderUnansweredLast(setup, unansweredSet),
+      (id) => (playersById.get(id)?.name ?? '?') + (unansweredSet.has(id) ? ' (ikke svart)' : ''),
+      `Lag ${formatDate(training.date)}`,
+    )
     await navigator.clipboard.writeText(text)
     setCopied(true)
     setTimeout(() => setCopied(false), 1500)
@@ -293,104 +495,123 @@ function TrainingDetail({
           <>
             Oppmøte{' '}
             <span className="font-normal text-slate-500">
-              ({attending.size} av {players.length})
+              ({attending.size - unanswered.length} kommer · {unanswered.length} ubesvart)
             </span>
           </>
         }
         actions={
           <>
-            <Button onClick={() => patch((t) => ({ ...t, attendees: players.map((p) => p.id) }))}>Alle</Button>
-            <Button onClick={() => patch((t) => ({ ...t, attendees: [], goalies: [] }))}>Ingen</Button>
+            <Button onClick={() => setAll('kommer')}>Alle kommer</Button>
+            <Button onClick={() => setAll('ubesvart')}>Alle ubesvart</Button>
+            <Button onClick={() => setAll('ikke')}>Ingen</Button>
           </>
         }
       >
-        <div
-          className={`grid grid-cols-2 gap-1.5 rounded-lg sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 ${
-            dragId && goalieSet.has(dragId) ? 'outline-2 outline-offset-4 outline-blue-300 outline-dashed' : ''
-          }`}
-          {...dropTo(false)}
-        >
-          {players
-            .filter((p) => !goalieSet.has(p.id))
-            .map((p) => {
-              const on = attending.has(p.id)
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => toggle(p.id)}
-                  {...dragProps(p.id)}
-                  className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm transition ${
-                    dragId === p.id ? 'opacity-40 ' : ''
-                  }${
-                    on
-                      ? 'border-emerald-500 bg-emerald-50 font-medium text-emerald-900'
-                      : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400'
-                  }`}
-                >
-                  <span
-                    className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
-                      on ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300'
-                    }`}
-                  >
-                    {on && '✓'}
-                  </span>
-                  <span className="truncate">{p.name}</span>
-                </button>
-              )
-            })}
-        </div>
-
-        <div
-          className={`mt-4 rounded-xl border-2 border-dashed p-3 transition ${
-            dragId && !goalieSet.has(dragId) ? 'border-amber-400 bg-amber-100' : 'border-amber-200 bg-amber-50'
-          }`}
-          {...dropTo(true)}
-        >
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-amber-900">🥅 Keeper ({goalies.length})</h3>
-            <select
-              className="rounded-md border border-amber-300 bg-white px-2 py-1 text-sm"
-              value=""
-              onChange={(e) => e.target.value && setGoalie(e.target.value, true)}
-            >
-              <option value="">+ Velg keeper…</option>
-              {players
-                .filter((p) => attending.has(p.id) && !goalieSet.has(p.id))
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-            </select>
-          </div>
-          {goalies.length === 0 ? (
-            <p className="text-xs text-amber-800/70">
-              Dra spillere hit (eller velg i lista). Keepere deles ikke inn i lag.
-            </p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {goalies.map((id) => (
-                <span
-                  key={id}
-                  {...dragProps(id)}
-                  className={`flex cursor-grab items-center gap-1.5 rounded-lg border border-amber-400 bg-white py-1.5 pr-1.5 pl-2.5 text-sm font-medium ${
-                    dragId === id ? 'opacity-40' : ''
-                  }`}
-                >
-                  {playersById.get(id)?.name ?? '?'}
-                  <button
-                    type="button"
-                    aria-label="Fjern som keeper"
-                    className="rounded px-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                    onClick={() => setGoalie(id, false)}
-                  >
-                    ✕
-                  </button>
-                </span>
-              ))}
-            </div>
+        <p className="mb-3 text-xs text-slate-500">
+          Dra spillere mellom feltene, eller trykk for å hake av/på. Ubesvarte tas med i inndelingen, men står sist på
+          laget med uthevet skrift.
+        </p>
+        <div className="space-y-3">
+          {zoneBox(
+            zone('kommer'),
+            'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4',
+            <div className="w-full shrink-0 lg:w-64">
+              {zoneBox(zone('keeper'), 'grid-cols-2 lg:grid-cols-1', null, true)}
+            </div>,
           )}
+          {zoneBox(zone('ubesvart'), 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6')}
+          {zoneBox(zone('ikke'), 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6')}
+        </div>
+      </Card>
+
+      <Card
+        title={
+          <>
+            Trenere og støtteapparat{' '}
+            <span className="font-normal text-slate-500">
+              ({staffComing.size - staffUnanswered.size} kommer · {staffUnanswered.size} ubesvart)
+            </span>
+          </>
+        }
+      >
+        <div className="grid gap-3 md:grid-cols-3">
+          {STAFF_ZONES.map((z) => {
+            const list = staff.filter((st) => staffStatus(st.id) === z.status)
+            const isTarget = staffDrag !== null && staffStatus(staffDrag) !== z.status
+            return (
+              <div
+                key={z.status}
+                className={`rounded-xl border-2 p-3 transition ${isTarget ? 'border-dashed border-blue-400 bg-blue-50' : z.box}`}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  const id = e.dataTransfer.getData(STAFF_DND)
+                  if (id) setStaffStatus(id, z.status)
+                  setStaffDrag(null)
+                }}
+              >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className={`text-sm font-semibold ${z.title}`}>
+                    {z.label} ({list.length})
+                  </h3>
+                  {z.status !== 'kommer' && (
+                    <select
+                      className="max-w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm"
+                      value=""
+                      onChange={(e) => e.target.value && setStaffStatus(e.target.value, z.status)}
+                    >
+                      <option value="">+ Flytt hit…</option>
+                      {staff
+                        .filter((st) => staffStatus(st.id) !== z.status)
+                        .map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.name}
+                          </option>
+                        ))}
+                    </select>
+                  )}
+                </div>
+                {list.length === 0 ? (
+                  <p className="text-xs text-slate-400">{z.empty}</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {list.map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData(STAFF_DND, st.id)
+                          e.dataTransfer.effectAllowed = 'move'
+                          setStaffDrag(st.id)
+                        }}
+                        onDragEnd={() => setStaffDrag(null)}
+                        onClick={() => setStaffStatus(st.id, z.status === 'kommer' ? 'ikke' : 'kommer')}
+                        title={z.status === 'kommer' ? 'Trykk: avslått' : 'Trykk: kommer'}
+                        className={`flex cursor-grab items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-sm transition ${
+                          staffDrag === st.id ? 'opacity-40 ' : ''
+                        }${z.chip}`}
+                      >
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[10px] ${
+                            z.status === 'kommer'
+                              ? 'border-emerald-600 bg-emerald-600 text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {z.status === 'kommer' ? '✓' : z.status === 'ubesvart' ? '?' : ''}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{st.name}</span>
+                          <span className="block truncate text-xs opacity-70">{STAFF_ROLES[st.role]}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
         </div>
       </Card>
 
@@ -504,6 +725,7 @@ function TrainingDetail({
               setup={setup}
               playersById={playersById}
               title={`Drakter – ${formatDate(training.date)}`}
+              unanswered={unansweredSet}
               note={training.note}
             />
           )}
@@ -514,6 +736,7 @@ function TrainingDetail({
               playersById={playersById}
               skills={skills}
               showRatings={showRatings}
+              unanswered={unansweredSet}
               onChange={setSetup}
             />
           )}

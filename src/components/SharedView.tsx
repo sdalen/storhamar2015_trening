@@ -86,6 +86,7 @@ export function SharedView({ update, onClose }: Props) {
             playersById={playersById}
             skills={[{ id: SHARED_SKILL, name: 'Nivå' }]}
             showRatings={hasRatings && showRatings}
+            unanswered={view.unanswered}
             onChange={setSetup}
           />
         </Card>

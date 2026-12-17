@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useState } from 'react'
-import { movePlayer, playerRating, swapPlayers, teamName } from '../lines'
+import { movePlayer, playerRating, swapPlayers, teamName, unansweredLast } from '../lines'
 import type { LineSetup, Player, Skill } from '../types'
 import { TEAM_COLORS } from '../types'
 import { RatingBadge } from './ui'
@@ -10,10 +10,12 @@ type Props = {
   playersById: Map<string, Player>
   skills: Skill[]
   showRatings: boolean
+  /** Spillere som ikke har svart: vises sist på laget og uthevet */
+  unanswered?: Set<string>
   onChange: (s: LineSetup) => void
 }
 
-export function LinesBoard({ setup, playersById, skills, showRatings, onChange }: Props) {
+export function LinesBoard({ setup, playersById, skills, showRatings, unanswered, onChange }: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const [dragging, setDragging] = useState<string | null>(null)
 
@@ -63,6 +65,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, onChange }
       <button
         key={id}
         type="button"
+        title={unanswered?.has(id) ? 'Har ikke svart' : undefined}
         onClick={() => clickPlayer(id)}
         draggable
         onDragStart={(e) => {
@@ -84,7 +87,10 @@ export function LinesBoard({ setup, playersById, skills, showRatings, onChange }
               : 'border-slate-200 bg-white hover:border-slate-400'
         }`}
       >
-        <span>{p?.name ?? '(slettet)'}</span>
+        <span className={unanswered?.has(id) ? 'font-bold italic underline decoration-sky-500 decoration-2' : ''}>
+          {p?.name ?? '(slettet)'}
+          {unanswered?.has(id) && ' ?'}
+        </span>
         {showRatings && <RatingBadge value={rating(id)} className="h-5 min-w-5 text-xs" />}
       </button>
     )
@@ -136,7 +142,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, onChange }
                     {role === 'forwards' ? 'Forwards' : 'Backer'}
                   </div>
                   <div className="flex min-h-9 flex-wrap gap-1.5">
-                    {line[role].map(chip)}
+                    {unansweredLast(line[role], unanswered).map(chip)}
                     {dropZone(i, role)}
                   </div>
                 </div>
@@ -144,7 +150,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, onChange }
             </div>
           ) : (
             <div className="flex min-h-9 flex-wrap gap-1.5">
-              {line.forwards.map(chip)}
+              {unansweredLast(line.forwards, unanswered).map(chip)}
               {dropZone(i, 'forwards')}
             </div>
           )}

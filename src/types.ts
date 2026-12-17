@@ -27,6 +27,21 @@ export const MATCH_TEAMS: Record<MatchTeam, { label: string; header: string; bad
   },
 }
 
+export type StaffRole = 'hovedtrener' | 'trener' | 'materialforvalter'
+
+export const STAFF_ROLES: Record<StaffRole, string> = {
+  hovedtrener: 'Hovedtrener',
+  trener: 'Trener',
+  materialforvalter: 'Materialforvalter',
+}
+
+/** Trenere, lagledere og materialforvaltere */
+export interface Staff {
+  id: string
+  name: string
+  role: StaffRole
+}
+
 export interface Player {
   id: string
   name: string
@@ -79,6 +94,12 @@ export interface Training {
   attendees: string[]
   /** Spillere som står i mål denne treningen – deles ikke inn i lag */
   goalies?: string[]
+  /** Spillere som ikke har svart – tas med i inndelingen, men vises sist og uthevet */
+  unanswered?: string[]
+  /** Trenere/støtteapparat som kommer */
+  staffComing?: string[]
+  /** Trenere/støtteapparat som ikke har svart */
+  staffUnanswered?: string[]
   lineSetup?: LineSetup
 }
 
@@ -87,6 +108,7 @@ export interface AppData {
   skills: Skill[]
   players: Player[]
   trainings: Training[]
+  staff?: Staff[]
   /** Hvilken versjon av kamplag-listen som er lagt inn */
   rosterVersion?: number
 }

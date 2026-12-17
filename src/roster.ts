@@ -1,4 +1,4 @@
-import type { AppData, MatchTeam, Player } from './types'
+import type { AppData, MatchTeam, Player, Staff, StaffRole } from './types'
 import { DEFAULT_RATING } from './types'
 
 export interface RosterEntry {
@@ -55,7 +55,25 @@ export const ROSTER: RosterEntry[] = [
   { team: 'hvit', name: 'Christian' },
 ]
 
-export const ROSTER_VERSION = 2
+/** Trenere og støtteapparat (fornavn, initial der fornavn kolliderer). */
+export const STAFF: { name: string; role: StaffRole }[] = [
+  { name: 'Stian H', role: 'hovedtrener' },
+  { name: 'Joakim', role: 'trener' },
+  { name: 'Stian B', role: 'trener' },
+  { name: 'Andreas', role: 'trener' },
+  { name: 'Anders', role: 'trener' },
+  { name: 'Thomas', role: 'trener' },
+  { name: 'Stian D', role: 'materialforvalter' },
+  { name: 'Trond', role: 'materialforvalter' },
+  { name: 'Henrik', role: 'materialforvalter' },
+  { name: 'Tomasz', role: 'materialforvalter' },
+  { name: 'Mats', role: 'materialforvalter' },
+]
+
+export const ROSTER_VERSION = 4
+
+/** Lagledere er ikke med på trening */
+const REMOVED_STAFF = ['Norita', 'Vegard']
 
 /** Spillere som skal fjernes hvis de ble lagt inn av en tidligere versjon av listen */
 const REMOVED = ['Oliver']
@@ -88,5 +106,9 @@ export function applyRoster(data: AppData): AppData {
       players.push(p)
     }
   }
-  return { ...data, players, trainings, rosterVersion: ROSTER_VERSION }
+  const staff: Staff[] = (data.staff ?? []).filter((x) => !REMOVED_STAFF.map(key).includes(key(x.name)))
+  for (const s of STAFF) {
+    if (!staff.some((x) => key(x.name) === key(s.name))) staff.push({ id: crypto.randomUUID(), ...s })
+  }
+  return { ...data, players, trainings, staff, rosterVersion: ROSTER_VERSION }
 }
