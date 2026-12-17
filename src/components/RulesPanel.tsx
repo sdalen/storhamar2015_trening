@@ -55,17 +55,18 @@ export function RulesPanel({ players: allPlayers, rules, setRules, skaterIds, se
   const chip = (p: Player | undefined, id: string, onRemove?: () => void) => (
     <span
       key={id}
-      className={`inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white py-0.5 pr-2 pl-0.5 text-sm ${
+      title={p?.name}
+      className={`flex min-w-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white py-0.5 pr-1.5 pl-0.5 text-sm ${
         skaterIds.has(id) ? 'text-ink-900' : 'text-slate-400'
       }`}
     >
       <Jersey team={p?.team} label={p?.number ?? '–'} className="h-5 min-w-5 text-[11px]" />
-      {p?.name ?? '(slettet)'}
+      <span className="min-w-0 flex-1 truncate">{p?.name ?? '(slettet)'}</span>
       {onRemove && (
         <button
           type="button"
           aria-label="Fjern"
-          className="ml-0.5 text-slate-400 hover:text-rose-600"
+          className="shrink-0 px-0.5 text-slate-400 hover:text-rose-600"
           onClick={onRemove}
         >
           ✕
@@ -79,7 +80,7 @@ export function RulesPanel({ players: allPlayers, rules, setRules, skaterIds, se
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+        className="flex w-full items-center justify-between gap-3 px-3 py-3 text-left sm:px-4"
       >
         <span>
           <span className="font-display text-base font-bold tracking-wide text-ink-900 uppercase">
@@ -93,7 +94,7 @@ export function RulesPanel({ players: allPlayers, rules, setRules, skaterIds, se
       </button>
 
       {open && (
-        <div className="space-y-4 border-t border-slate-200 px-4 pt-3 pb-4">
+        <div className="space-y-4 border-t border-slate-200 px-3 pt-2 pb-3 sm:px-4 sm:pb-4">
           {rules.length > 0 && (
             <ul className="divide-y divide-slate-200/70">
               {ordered.map((r) => {
@@ -102,50 +103,52 @@ export function RulesPanel({ players: allPlayers, rules, setRules, skaterIds, se
                 return (
                   <li
                     key={r.id}
-                    className={`flex flex-wrap items-center gap-2 py-2 ${
-                      reason ? '-mx-2 my-1 rounded-lg border-0 bg-rose-100/80 px-2 ring-1 ring-rose-300 ring-inset' : ''
+                    className={`py-2.5 ${
+                      reason ? '-mx-2 my-1 rounded-lg bg-rose-100/80 px-2 ring-1 ring-rose-300 ring-inset' : ''
                     }`}
                   >
-                    <label className="flex items-center" title={r.active === false ? 'Slå på' : 'Slå av'}>
+                    <div className="flex items-center gap-2">
                       <input
                         type="checkbox"
+                        title={r.active === false ? 'Slå på' : 'Slå av'}
                         checked={r.active !== false}
                         onChange={(e) =>
                           setRules((rs) => rs.map((x) => (x.id === r.id ? { ...x, active: e.target.checked } : x)))
                         }
                       />
-                    </label>
-                    <span
-                      className={`rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${KIND[r.kind].badge} ${
-                        r.active === false ? 'opacity-40' : ''
-                      }`}
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${KIND[r.kind].badge} ${
+                          r.active === false ? 'opacity-40' : ''
+                        }`}
+                      >
+                        {KIND[r.kind].label}
+                      </span>
+                      <span className={`ml-auto text-right text-xs ${st.cls}`}>{st.text}</span>
+                      <Button
+                        variant="ghost"
+                        className="-mr-1 h-7 shrink-0 px-2"
+                        aria-label="Slett regel"
+                        onClick={() => setRules((rs) => rs.filter((x) => x.id !== r.id))}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                    <div
+                      className={`mt-2 pl-6 grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1 ${r.active === false ? 'opacity-40' : ''}`}
                     >
-                      {KIND[r.kind].label}
-                    </span>
-                    <span className={`flex flex-wrap gap-1 ${r.active === false ? 'opacity-40' : ''}`}>
                       {r.players.map((id) => chip(byId.get(id), id))}
-                    </span>
-                    <span className={`ml-auto text-right text-xs ${st.cls}`}>
-                      {st.text}
-                      {reason && <span className="block font-normal text-rose-600">{reason}</span>}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      className="h-7 px-2"
-                      aria-label="Slett regel"
-                      onClick={() => setRules((rs) => rs.filter((x) => x.id !== r.id))}
-                    >
-                      ✕
-                    </Button>
+                    </div>
+                    {reason && <p className="mt-1.5 pl-6 text-xs text-rose-700">{reason}</p>}
                   </li>
                 )
               })}
             </ul>
           )}
 
-          <div className="space-y-2.5 rounded-lg border border-dashed border-slate-300 bg-white p-3">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-2.5 rounded-lg border border-dashed border-slate-300 bg-white p-2.5 sm:p-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <Segmented
+                className="w-full sm:w-auto"
                 value={kind}
                 onChange={setKind}
                 options={[
@@ -153,38 +156,40 @@ export function RulesPanel({ players: allPlayers, rules, setRules, skaterIds, se
                   { value: 'together', label: 'Sammen' },
                 ]}
               />
-              <select
-                className={`${INPUT} py-1.5`}
-                value=""
-                onChange={(e) => e.target.value && setPicked((p) => [...p, e.target.value])}
-              >
-                <option value="">+ Legg til spiller…</option>
-                {players
-                  .filter((p) => !picked.includes(p.id))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {p.number !== undefined ? ` (${p.number})` : ''}
-                    </option>
-                  ))}
-              </select>
-              <Button variant="primary" disabled={picked.length < 2} onClick={addRule}>
-                Lagre regel
-              </Button>
+              <div className="flex gap-2">
+                <select
+                  className={`${INPUT} min-w-0 flex-1 py-1.5`}
+                  value=""
+                  onChange={(e) => e.target.value && setPicked((p) => [...p, e.target.value])}
+                >
+                  <option value="">+ Legg til spiller…</option>
+                  {players
+                    .filter((p) => !picked.includes(p.id))
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.number !== undefined ? ` (${p.number})` : ''}
+                      </option>
+                    ))}
+                </select>
+                <Button variant="primary" disabled={picked.length < 2} onClick={addRule}>
+                  Lagre regel
+                </Button>
+              </div>
             </div>
             {picked.length > 0 ? (
-              <div className="flex flex-wrap gap-1">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1">
                 {picked.map((id) => chip(byId.get(id), id, () => setPicked((p) => p.filter((x) => x !== id))))}
               </div>
             ) : (
               <p className="text-xs text-slate-500">
                 {kind === 'apart'
-                  ? 'Velg spillere som skal fordeles på hvert sitt lag.'
-                  : 'Velg spillere som skal være på samme lag.'}{' '}
-                Reglene gjelder bare denne treningen, og ikke for kamplag.
+                  ? 'Velg minst to som skal på hvert sitt lag.'
+                  : 'Velg minst to som skal på samme lag.'}
               </p>
             )}
           </div>
+          <p className="text-xs text-slate-400">Gjelder bare denne treningen. Brukes ikke for kamplag.</p>
         </div>
       )}
     </div>

@@ -65,7 +65,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
       <button
         key={id}
         type="button"
-        title={unanswered?.has(id) ? 'Har ikke svart' : undefined}
+        title={(p?.name ?? '') + (unanswered?.has(id) ? ' – har ikke svart' : '')}
         onClick={() => clickPlayer(id)}
         draggable
         onDragStart={(e) => {
@@ -77,7 +77,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
         onDragEnd={() => setDragging(null)}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => dropOnPlayer(e, id)}
-        className={`flex cursor-grab items-center gap-2 rounded-lg border py-1 pr-1.5 pl-1 text-left text-sm font-medium transition active:cursor-grabbing ${
+        className={`flex w-full min-w-0 cursor-grab items-center gap-1.5 rounded-lg border py-1 pr-1 pl-1 sm:gap-2 sm:pr-1.5 text-left text-sm font-medium transition active:cursor-grabbing ${
           dragging === id ? 'opacity-40 ' : ''
         }${
           isSel
@@ -89,16 +89,16 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
       >
         <Jersey team={p?.team} label={p?.number ?? '–'} />
         <span
-          className={
+          className={`min-w-0 flex-1 truncate ${
             unanswered?.has(id)
               ? 'font-bold text-yellow-800 italic underline decoration-yellow-500 decoration-dotted underline-offset-4'
               : ''
-          }
+          }`}
         >
           {p?.name ?? '(slettet)'}
           {unanswered?.has(id) && ' ?'}
         </span>
-        {showRatings && <RatingBadge value={rating(id)} className="h-5 min-w-5 text-[13px]" />}
+        {showRatings && <RatingBadge value={rating(id)} className="h-5 min-w-7 shrink-0 text-[13px]" />}
       </button>
     )
   }
@@ -133,7 +133,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
         <span
           className={`pointer-events-none absolute -top-10 left-1/2 h-16 w-3/4 -translate-x-1/2 rounded-full opacity-20 blur-2xl ${swatch}`}
         />
-        <div className="relative flex items-end justify-between gap-2 px-4 pt-4 pb-2">
+        <div className="relative flex items-end justify-between gap-2 px-3 pt-4 pb-2 sm:px-4">
           <h3 className="flex items-baseline gap-2 font-display text-xl leading-none font-bold tracking-wide text-ink-900 uppercase">
             {teamName(setup, i)}
             <span className="text-sm font-semibold tracking-normal text-slate-500 normal-case">
@@ -147,7 +147,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
             </div>
           )}
         </div>
-        <div className="relative px-4 pt-1 pb-4">
+        <div className="relative px-3 pt-1 pb-3 sm:px-4 sm:pb-4">
           {setup.usePositions ? (
             <div className="space-y-2">
               {(['forwards', 'backs'] as const).map((role) => (
@@ -155,7 +155,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
                   <div className="mb-1.5 text-[11px] font-semibold tracking-[0.14em] text-slate-500 uppercase">
                     {role === 'forwards' ? 'Forwards' : 'Backer'}
                   </div>
-                  <div className="flex min-h-9 flex-wrap gap-1.5">
+                  <div className="grid min-h-9 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1 sm:gap-1.5">
                     {unansweredLast(line[role], unanswered).map(chip)}
                     {dropZone(i, role)}
                   </div>
@@ -163,7 +163,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
               ))}
             </div>
           ) : (
-            <div className="flex min-h-9 flex-wrap gap-1.5">
+            <div className="grid min-h-9 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1 sm:gap-1.5">
               {unansweredLast(line.forwards, unanswered).map(chip)}
               {dropZone(i, 'forwards')}
             </div>
@@ -218,7 +218,9 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
           <h3 className="mb-2.5 font-display text-lg leading-none font-bold tracking-wide text-blue-800 uppercase">
             Keepere
           </h3>
-          <div className="flex flex-wrap gap-1.5">{setup.goalies.map(chip)}</div>
+          <div className="grid min-h-9 grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-1 sm:gap-1.5">
+            {setup.goalies.map(chip)}
+          </div>
         </div>
       )}
     </div>

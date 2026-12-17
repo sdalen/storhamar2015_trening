@@ -102,6 +102,13 @@ export interface Training {
   lineSetup?: LineSetup
 }
 
+export interface Settings {
+  /** Skjul trenere på treningssiden */
+  hideCoaches?: boolean
+  /** Skjul materialforvaltere på treningssiden */
+  hideEquipment?: boolean
+}
+
 /** «Sammen»: alle på samme lag. «Ikke sammen»: på hvert sitt lag. */
 export type RuleKind = 'together' | 'apart'
 
@@ -119,6 +126,8 @@ export interface AppData {
   players: Player[]
   trainings: Training[]
   staff?: Staff[]
+  /** Visningsvalg */
+  settings?: Settings
   /** Hvilken versjon av kamplag-listen som er lagt inn */
   rosterVersion?: number
 }

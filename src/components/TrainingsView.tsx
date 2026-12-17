@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { generateLines, impossibleRules, orderUnansweredLast, setupAsText } from '../lines'
+import { generateLines, impossibleRules } from '../lines'
 import { createShareLink } from '../share'
 import type React from 'react'
-import type { AppData, LineMode, LineSetup, Player, StaffRole, Training } from '../types'
+import type { AppData, LineMode, LineSetup, Player, Settings, StaffRole, Training } from '../types'
 import { STAFF_ROLES } from '../types'
 import { JerseySheet } from './JerseySheet'
 import { LinesBoard } from './LinesBoard'
@@ -36,10 +36,9 @@ const MODES: { id: LineMode; label: string; help: string }[] = [
 ]
 
 const PRESETS: { label: string; mode: LineMode; count: number }[] = [
-  { label: 'Kamplag', mode: 'match', count: 4 },
   { label: '4 like lag', mode: 'balanced', count: 4 },
-  { label: '4 nivåer (gul/blå + hvit/svart)', mode: 'level', count: 4 },
-  { label: '2 nivåer (gul/blå + hvit/svart)', mode: 'level', count: 2 },
+  { label: '4 nivåer', mode: 'level', count: 4 },
+  { label: '2 nivåer', mode: 'level', count: 2 },
   { label: '2 like lag', mode: 'balanced', count: 2 },
 ]
 
@@ -47,9 +46,9 @@ const STAFF_DND = 'application/x-staff'
 
 type StaffStatus = 'kommer' | 'ubesvart' | 'ikke'
 
-const STAFF_GROUPS: { id: string; title: string; roles: StaffRole[] }[] = [
-  { id: 'sek-trenere', title: 'Trenere', roles: ['hovedtrener', 'trener'] },
-  { id: 'sek-stotte', title: 'Materialforvaltere', roles: ['materialforvalter'] },
+const STAFF_GROUPS: { id: string; title: string; roles: StaffRole[]; hide: keyof Settings }[] = [
+  { id: 'sek-trenere', title: 'Trenere', roles: ['hovedtrener', 'trener'], hide: 'hideCoaches' },
+  { id: 'sek-stotte', title: 'Materialforvaltere', roles: ['materialforvalter'], hide: 'hideEquipment' },
 ]
 
 const STAFF_ZONES: { status: StaffStatus; label: string; empty: string; box: string; title: string; chip: string }[] = [
@@ -166,7 +165,7 @@ export function TrainingsView({ data, update }: Props) {
   }
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[16rem_1fr]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-[calc(var(--header-h,64px)+16px)]">
         <Card
           title="Treninger"
@@ -230,7 +229,6 @@ function TrainingDetail({
   )
   const [usePositions, setUsePositions] = useState(training.lineSetup?.usePositions ?? false)
   const [showRatings, setShowRatings] = useState(true)
-  const [copied, setCopied] = useState(false)
   const [linkCopied, setLinkCopied] = useState(false)
   const [shareRatings, setShareRatings] = useState(true)
 
@@ -407,6 +405,7 @@ function TrainingDetail({
       }
     })
 
+  const visibleStaffGroups = STAFF_GROUPS.filter((g) => !data.settings?.[g.hide])
   const skaterIds = new Set(training.attendees.filter((id) => !goalieSet.has(id)))
 
   const generate = (m: LineMode = mode, count: number = lineCount) => {
@@ -457,26 +456,13 @@ function TrainingDetail({
     document.title = prev
   }
 
-  const copyText = async () => {
-    if (!setup) return
-    const text = setupAsText(
-      orderUnansweredLast(setup, unansweredSet),
-      (id) => (playersById.get(id)?.name ?? '?') + (unansweredSet.has(id) ? ' (ikke svart)' : ''),
-      `Lag ${formatDate(training.date)}`,
-    )
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1500)
-  }
-
   return (
     <div className="space-y-5">
       <SectionNav
         sections={[
           { id: 'sek-trening', label: 'Trening' },
           { id: 'sek-oppmote', label: 'Oppmøte' },
-          { id: 'sek-trenere', label: 'Trenere' },
-          { id: 'sek-stotte', label: 'Materialforvaltere' },
+          ...visibleStaffGroups.map((g) => ({ id: g.id, label: g.title })),
           { id: 'sek-del', label: 'Del inn i lag' },
           ...(setup ? [{ id: 'sek-lag', label: 'Lagene' }] : []),
         ]}
@@ -553,7 +539,7 @@ function TrainingDetail({
         </div>
       </Card>
 
-      {STAFF_GROUPS.map((g) => {
+      {visibleStaffGroups.map((g) => {
         const members = staff.filter((st) => g.roles.includes(st.role))
         if (members.length === 0) return null
         const coming = members.filter((st) => staffStatus(st.id) !== 'ikke').length
@@ -647,10 +633,11 @@ function TrainingDetail({
         <div className="space-y-4">
           <div>
             <Label>Hurtigvalg</Label>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               {PRESETS.map((p) => (
                 <Button
                   key={p.label}
+
                   variant="secondary"
                   disabled={attending.size === 0}
                   onClick={() => generate(p.mode, p.count)}
@@ -684,21 +671,39 @@ function TrainingDetail({
             ))}
           </div>
 
-          <div className="flex flex-wrap items-end gap-4 text-sm">
-            {mode !== 'match' && (
-              <label>
-                <Label>{mode === 'level' ? 'Antall nivåer' : 'Antall lag'}</Label>
+          <div className="grid gap-4 text-sm sm:flex sm:flex-wrap sm:items-end sm:gap-6">
+            {mode !== 'match' ? (
+              <div>
+                <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                  <span className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+                    {mode === 'level' ? 'Antall nivåer' : 'Antall lag'}
+                  </span>
+                  <span className="text-xs text-slate-400 tabular-nums">
+                    ≈{' '}
+                    {(
+                      Math.round((skaterIds.size / (mode === 'level' ? lineCount * 2 : lineCount)) * 10) / 10
+                    ).toLocaleString('nb-NO')}{' '}
+                    per lag
+                  </span>
+                </div>
                 <Segmented
+                  className="w-full sm:w-auto"
                   value={lineCount}
                   onChange={setLineCount}
                   options={[2, 3, 4, 5, 6].map((n) => ({ value: n, label: n }))}
                 />
-              </label>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">Lagene følger kamplagene på spillersiden.</p>
             )}
             {skills.length > 1 && (
-              <label>
+              <label className="block">
                 <Label>Basert på</Label>
-                <select className={INPUT} value={basis} onChange={(e) => setBasis(e.target.value)}>
+                <select
+                  className={`${INPUT} w-full sm:w-auto`}
+                  value={basis}
+                  onChange={(e) => setBasis(e.target.value)}
+                >
                   <option value="avg">Snitt av alle ferdigheter</option>
                   {skills.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -708,15 +713,10 @@ function TrainingDetail({
                 </select>
               </label>
             )}
-            <label className="flex items-center gap-2 pb-2 text-slate-700 select-none">
+            <label className="flex items-center gap-2 text-slate-700 select-none sm:h-9">
               <input type="checkbox" checked={usePositions} onChange={(e) => setUsePositions(e.target.checked)} />
               Del i forwards/backer
             </label>
-            <span className="text-xs text-slate-500">
-              {mode === 'match'
-                ? 'Lagene følger kamplagene på spillersiden'
-                : `≈ ${Math.round((attending.size / (mode === 'level' ? lineCount * 2 : lineCount)) * 10) / 10} per lag`}
-            </span>
           </div>
 
           <RulesPanel
@@ -728,18 +728,14 @@ function TrainingDetail({
             teamCount={mode === 'match' ? null : mode === 'level' ? lineCount * 2 : lineCount}
           />
 
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => generate()} disabled={attending.size === 0}>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <Button variant="primary" className="col-span-2" onClick={() => generate()} disabled={attending.size === 0}>
               {setup ? '↻ Del inn på nytt' : 'Del inn'}
             </Button>
             {setup && (
               <>
                 <Button onClick={() => setShowRatings((v) => !v)}>{showRatings ? 'Skjul nivå' : 'Vis nivå'}</Button>
-                <Button onClick={copyText}>{copied ? 'Kopiert ✓' : 'Kopier som tekst'}</Button>
                 <Button onClick={printJerseys}>Drakter (PDF)</Button>
-                <Button variant="ghost" onClick={() => patch((t) => ({ ...t, lineSetup: undefined }))}>
-                  Fjern
-                </Button>
               </>
             )}
           </div>

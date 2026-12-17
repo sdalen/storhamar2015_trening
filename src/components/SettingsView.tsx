@@ -82,6 +82,30 @@ export function SettingsView({ data, update, replace }: Props) {
 
   return (
     <div className="space-y-4">
+      <Card title="Visning" description="Velg hva som skal vises på treningssiden.">
+        <div className="space-y-3">
+          {(
+            [
+              ['hideCoaches', 'Vis trenere', 'Oppmøte for hovedtrener og trenere'],
+              ['hideEquipment', 'Vis materialforvaltere', 'Oppmøte for materialforvaltere'],
+            ] as const
+          ).map(([key, label, help]) => (
+            <label key={key} className="flex cursor-pointer items-start gap-3 select-none">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={!data.settings?.[key]}
+                onChange={(e) => update((d) => ({ ...d, settings: { ...d.settings, [key]: !e.target.checked } }))}
+              />
+              <span>
+                <span className="block text-sm font-semibold text-ink-900">{label}</span>
+                <span className="block text-sm text-slate-500">{help}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </Card>
+
       <Card title="Ferdigheter">
         <p className="mb-3 text-sm text-slate-500">
           Hver spiller vurderes 1–10 på hver ferdighet. Legg til flere (f.eks. skøyting, pasning, skudd) når dere vil

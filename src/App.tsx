@@ -18,7 +18,11 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
 
 function Crest() {
   return (
-    <svg viewBox="0 0 40 44" className="h-10 w-9 drop-shadow-[0_6px_16px_rgb(253_197_0/0.35)]" aria-hidden>
+    <svg
+      viewBox="0 0 40 44"
+      className="h-8 w-7 sm:h-10 sm:w-9 drop-shadow-[0_6px_16px_rgb(253_197_0/0.35)]"
+      aria-hidden
+    >
       <path d="M20 1 38 7v15c0 11-8 18-18 21C10 40 2 33 2 22V7Z" fill="#fdc500" />
       <path d="M20 5 34 9.7V22c0 8.6-6.1 14.4-14 17-7.9-2.6-14-8.4-14-17V9.7Z" fill="#0a1120" />
       <text
@@ -54,16 +58,16 @@ export default function App() {
   useHeaderHeightVar()
 
   return (
-    <div className="min-h-screen print:hidden">
+    <div className="min-h-screen overflow-x-clip print:hidden">
       <header className="sticky top-0 z-20 border-b border-ink-950 bg-ink-900/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-3 sm:pt-0">
-          <div className="flex items-center gap-3 sm:py-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 pt-2.5 sm:pt-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 sm:py-3">
             <Crest />
             <div className="leading-none">
-              <div className="font-display text-[22px] font-bold tracking-wide text-white uppercase">
+              <div className="font-display text-lg font-bold sm:text-[22px] tracking-wide text-white uppercase">
                 Storhamar <span className="text-gold-400">2015</span>
               </div>
-              <div className="mt-1 text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
+              <div className="mt-1 hidden text-[11px] font-semibold tracking-[0.18em] text-slate-500 uppercase sm:block">
                 Trening · Lagdeling
               </div>
             </div>
@@ -80,7 +84,7 @@ export default function App() {
                     setShared(false)
                     setTab(t.id)
                   }}
-                  className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-3 py-3 text-sm font-semibold transition sm:flex-none sm:py-5 ${
+                  className={`flex flex-1 items-center justify-center gap-2 border-b-2 px-2 py-2.5 text-sm font-semibold transition sm:flex-none sm:px-3 sm:py-5 ${
                     active
                       ? 'border-gold-400 text-white'
                       : 'border-transparent text-slate-400 hover:border-white/20 hover:text-white'

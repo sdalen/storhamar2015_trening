@@ -72,19 +72,21 @@ export function Segmented<T extends string | number>({
   value,
   options,
   onChange,
+  className = '',
 }: {
   value: T
   options: { value: T; label: ReactNode }[]
   onChange: (v: T) => void
+  className?: string
 }) {
   return (
-    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+    <div className={`inline-flex rounded-lg border border-slate-200 bg-white p-0.5 ${className}`}>
       {options.map((o) => (
         <button
           key={String(o.value)}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`min-w-9 rounded-md px-3 py-1 text-sm font-semibold transition ${
+          className={`min-w-9 flex-1 rounded-md px-3 py-1 text-sm font-semibold transition ${
             o.value === value ? 'bg-gold-400 text-ink-950' : 'text-slate-500 hover:text-ink-900'
           }`}
         >
@@ -126,7 +128,7 @@ export function Card({
       className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_1px_2px_rgb(15_23_42/0.05),0_12px_32px_-16px_rgb(15_23_42/0.15)]"
     >
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-4 sm:px-5">
           <div className="min-w-0">
             {title && <Heading>{title}</Heading>}
             {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
@@ -134,7 +136,7 @@ export function Card({
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
       )}
-      <div className={flush ? '' : 'p-5'}>{children}</div>
+      <div className={flush ? '' : 'p-4 sm:p-5'}>{children}</div>
     </section>
   )
 }
