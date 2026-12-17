@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { movePlayer, playerRating, swapPlayers, teamName, unansweredLast } from '../lines'
 import type { LineSetup, Player, Skill } from '../types'
 import { TEAM_COLORS } from '../types'
+import { useTeamTint } from './theme'
 import { Jersey, RatingBadge } from './ui'
 
 type Props = {
@@ -58,6 +59,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
     setSelected(null)
   }
 
+  const tint = useTeamTint()
   const chip = (id: string) => {
     const p = playersById.get(id)
     const isSel = selected === id
@@ -85,7 +87,7 @@ export function LinesBoard({ setup, playersById, skills, showRatings, unanswered
             : selected
               ? 'border-slate-200 bg-white text-slate-800 hover:border-slate-400'
               : 'border-slate-200 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50'
-        }`}
+        } ${tint(p?.team)}`}
       >
         <Jersey team={p?.team} label={p?.number ?? '–'} />
         <span

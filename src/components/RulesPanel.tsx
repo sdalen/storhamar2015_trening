@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { impossibleRules, ruleViolation } from '../lines'
 import type { LineSetup, Player, RuleKind, TeamRule } from '../types'
-import { INPUT } from './theme'
+import { INPUT, useTeamTint } from './theme'
 import { Button, Jersey, Segmented } from './ui'
 
 type Props = {
@@ -52,13 +52,14 @@ export function RulesPanel({ players: allPlayers, rules, setRules, skaterIds, se
       : { text: '✗ Brutt', cls: 'font-semibold text-rose-600' }
   }
 
+  const tint = useTeamTint()
   const chip = (p: Player | undefined, id: string, onRemove?: () => void) => (
     <span
       key={id}
       title={p?.name}
       className={`flex min-w-0 items-center gap-1.5 rounded-md border border-slate-200 bg-white py-0.5 pr-1.5 pl-0.5 text-sm ${
         skaterIds.has(id) ? 'text-ink-900' : 'text-slate-400'
-      }`}
+      } ${tint(p?.team)}`}
     >
       <Jersey team={p?.team} label={p?.number ?? '–'} className="h-5 min-w-5 text-[11px]" />
       <span className="min-w-0 flex-1 truncate">{p?.name ?? '(slettet)'}</span>

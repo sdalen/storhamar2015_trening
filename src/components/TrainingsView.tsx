@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { generateLines, impossibleRules } from '../lines'
+import { generateLines, impossibleRules, ruleViolation } from '../lines'
 import { createShareLink } from '../share'
 import type React from 'react'
 import type { AppData, LineMode, LineSetup, Player, Settings, StaffRole, Training } from '../types'
@@ -9,7 +9,7 @@ import { LinesBoard } from './LinesBoard'
 import { RulesPanel } from './RulesPanel'
 import { SectionNav } from './SectionNav'
 import { Button, Card, Jersey, Label, Note, Segmented, Toggle } from './ui'
-import { INPUT } from './theme'
+import { INPUT, useTeamTint } from './theme'
 
 type Props = {
   data: AppData
@@ -228,6 +228,7 @@ function TrainingDetail({
     setTimeout(() => setLinkCopied(false), 2000)
   }
 
+  const tint = useTeamTint()
   const playersById = useMemo(() => new Map(data.players.map((p) => [p.id, p])), [data.players])
   const players = useMemo(() => [...data.players].sort((a, b) => a.name.localeCompare(b.name, 'nb')), [data.players])
   const attending = new Set(training.attendees)
@@ -352,7 +353,7 @@ function TrainingDetail({
                       title={z.status === 'kommer' ? 'Trykk: avslått' : 'Trykk: kommer'}
                       className={`flex cursor-grab items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-sm transition ${
                         dragId === id ? 'opacity-40 ' : ''
-                      }${z.chip}`}
+                      }${z.chip} ${tint(playersById.get(id)?.team)}`}
                     >
                       <Jersey
                         team={playersById.get(id)?.team}
@@ -437,6 +438,34 @@ function TrainingDetail({
       const goaliesChanged = setup.goalies.length !== goalies.length || setup.goalies.some((id) => !goalieSet.has(id))
       return goaliesChanged || inSetup.size !== attending.size || [...attending].some((id) => !inSetup.has(id))
     })()
+
+  /** Hva som ikke lenger stemmer mellom valgene og lagene som er laget. */
+  const staleReasons: string[] = []
+  if (setup) {
+    const modeLabel = (m: LineMode) => MODES.find((x) => x.id === m)?.label ?? m
+    if (setup.mode !== mode)
+      staleReasons.push(`Inndeling er «${modeLabel(mode)}», lagene er «${modeLabel(setup.mode)}»`)
+    else if (mode !== 'match' && setup.lineCount !== lineCount)
+      staleReasons.push(
+        `${mode === 'level' ? 'Antall nivåer' : 'Antall lag'} er ${lineCount}, lagene har ${setup.lineCount}`,
+      )
+    if (setup.mode !== 'match' && skills.length > 1 && setup.basis !== basis) staleReasons.push('«Basert på» er endret')
+    if (setup.usePositions !== usePositions) staleReasons.push('Forwards/backer er endret')
+    if (outOfSync) staleReasons.push('Oppmøte eller keepere er endret')
+    if (setup.mode !== 'match') {
+      const active = (training.rules ?? []).filter((r) => r.active !== false)
+      const bad = impossibleRules(
+        active,
+        skaterIds,
+        setup.lines.length,
+        skaterIds.size,
+        (id) => playersById.get(id)?.name ?? '?',
+      )
+      const broken = active.filter((r) => !bad.has(r.id) && ruleViolation(setup.lines, r) > 0).length
+      if (broken) staleReasons.push(broken === 1 ? '1 regel er brutt' : `${broken} regler er brutt`)
+    }
+  }
+  const stale = staleReasons.length > 0
 
   const printJerseys = () => {
     const prev = document.title
@@ -710,38 +739,43 @@ function TrainingDetail({
             teamCount={mode === 'match' ? null : mode === 'level' ? lineCount * 2 : lineCount}
           />
 
-          <div className="-mx-4 flex flex-col gap-3 border-y border-slate-200 bg-slate-50 px-4 py-4 sm:-mx-5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <div className="text-sm text-slate-600">
-              <span className="font-semibold text-ink-900">{MODES.find((m) => m.id === mode)?.label}</span>
-              {mode !== 'match' && (
-                <>
-                  {' '}
-                  · {lineCount} {mode === 'level' ? 'nivåer' : 'lag'}
-                </>
-              )}{' '}
-              · {skaterIds.size} spillere
-              {goalies.length > 0 && (
-                <>
-                  {' '}
-                  + {goalies.length} {goalies.length === 1 ? 'keeper' : 'keepere'}
-                </>
-              )}
-            </div>
+          <div
+            className={`-mx-4 flex flex-col gap-3 border-y px-4 py-4 transition-colors sm:-mx-5 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
+              stale ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'
+            }`}
+          >
+            {stale ? (
+              <div className="text-sm text-amber-900">
+                <span className="font-semibold">Lagene stemmer ikke med valgene.</span> Trykk «Del inn på nytt» for å
+                oppdatere.
+              </div>
+            ) : (
+              <div className="text-sm text-slate-600">
+                <span className="font-semibold text-ink-900">{MODES.find((m) => m.id === mode)?.label}</span>
+                {mode !== 'match' && (
+                  <>
+                    {' '}
+                    · {lineCount} {mode === 'level' ? 'nivåer' : 'lag'}
+                  </>
+                )}{' '}
+                · {skaterIds.size} spillere
+                {goalies.length > 0 && (
+                  <>
+                    {' '}
+                    + {goalies.length} {goalies.length === 1 ? 'keeper' : 'keepere'}
+                  </>
+                )}
+              </div>
+            )}
             <Button
               variant="primary"
-              className="h-11 w-full px-6 text-base sm:w-auto"
+              className={`h-11 w-full px-6 text-base sm:w-auto ${stale ? 'animate-pulse ring-2 ring-amber-500 ring-offset-2 ring-offset-amber-50' : ''}`}
               onClick={() => generate()}
               disabled={attending.size === 0}
             >
               {setup ? '↻ Del inn på nytt' : 'Del inn i lag'}
             </Button>
           </div>
-
-          {outOfSync && (
-            <Note tone="warning">
-              Oppmøte eller keepere er endret etter at lagene ble laget. Trykk «Del inn på nytt» for å oppdatere.
-            </Note>
-          )}
 
           {setup && (
             <JerseySheet
@@ -755,9 +789,24 @@ function TrainingDetail({
 
           {setup && (
             <div id="sek-lag" className="space-y-3 pt-2">
-              <h3 className="font-display text-xl leading-none font-bold tracking-wide text-ink-900 uppercase">
+              <h3 className="flex items-center gap-2.5 font-display text-xl leading-none font-bold tracking-wide text-ink-900 uppercase">
                 Lagene
+                {stale && (
+                  <span className="rounded-md bg-amber-100 px-2 py-1 font-sans text-xs font-semibold tracking-normal text-amber-800 normal-case ring-1 ring-amber-300 ring-inset">
+                    Utdatert
+                  </span>
+                )}
               </h3>
+              {stale && (
+                <Note tone="warning">
+                  <span className="font-semibold">Lagene under stemmer ikke med valgene dine:</span>
+                  <ul className="mt-1 list-disc pl-5">
+                    {staleReasons.map((r) => (
+                      <li key={r}>{r}</li>
+                    ))}
+                  </ul>
+                </Note>
+              )}
               <LinesBoard
                 setup={setup}
                 playersById={playersById}

@@ -1,6 +1,7 @@
+import { useContext } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { MatchTeam } from '../types'
-import { TEAM_DOT } from './theme'
+import { ShowNumbersContext, TEAM_DOT } from './theme'
 
 function ratingColor(r: number): string {
   if (r >= 8) return 'text-emerald-700 bg-emerald-50 ring-emerald-600/20'
@@ -160,6 +161,9 @@ export function Count({ children, className = '' }: { children: ReactNode; class
 
 /** Draktnummer i kamplagets farge. */
 export function Jersey({ team, label, className = '' }: { team?: MatchTeam; label: ReactNode; className?: string }) {
+  const showNumbers = useContext(ShowNumbersContext)
+  // Uten nummer: kortet farges i stedet (useTeamTint)
+  if (!showNumbers) return null
   return (
     <span
       className={`inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 font-display text-[13px] leading-none font-bold tabular-nums ${

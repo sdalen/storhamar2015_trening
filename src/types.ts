@@ -107,6 +107,8 @@ export interface Settings {
   hideCoaches?: boolean
   /** Skjul materialforvaltere på treningssiden */
   hideEquipment?: boolean
+  /** Skjul draktnummer på spillerne (vis bare lagfarge) */
+  hideNumbers?: boolean
 }
 
 /** «Sammen»: alle på samme lag. «Ikke sammen»: på hvert sitt lag. */

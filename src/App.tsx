@@ -4,6 +4,7 @@ import { SharedView } from './components/SharedView'
 import { SettingsView } from './components/SettingsView'
 import { BackToTop } from './components/SectionNav'
 import { TrainingsView } from './components/TrainingsView'
+import { ShowNumbersContext } from './components/theme'
 import { Icon } from './components/ui'
 import { hasSharedHash } from './share'
 import { useAppData } from './storage'
@@ -108,12 +109,14 @@ export default function App() {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
-        {shared && <SharedView update={update} onClose={() => setShared(false)} />}
-        {!shared && tab === 'trening' && <TrainingsView data={data} update={update} />}
-        {!shared && tab === 'spillere' && <PlayersView data={data} update={update} />}
-        {!shared && tab === 'innstillinger' && <SettingsView data={data} update={update} replace={replace} />}
-      </main>
+      <ShowNumbersContext value={!data.settings?.hideNumbers}>
+        <main className="mx-auto max-w-6xl px-4 py-6 sm:py-8">
+          {shared && <SharedView update={update} onClose={() => setShared(false)} />}
+          {!shared && tab === 'trening' && <TrainingsView data={data} update={update} />}
+          {!shared && tab === 'spillere' && <PlayersView data={data} update={update} />}
+          {!shared && tab === 'innstillinger' && <SettingsView data={data} update={update} replace={replace} />}
+        </main>
+      </ShowNumbersContext>
       <footer className="mx-auto flex max-w-6xl items-center gap-2 px-4 pb-8 text-xs text-slate-500">
         <Icon name="lock" /> Alle data lagres kun i denne nettleseren.
       </footer>

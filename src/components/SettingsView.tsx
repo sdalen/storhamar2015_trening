@@ -88,6 +88,7 @@ export function SettingsView({ data, update, replace }: Props) {
             [
               ['hideCoaches', 'Vis trenere', 'Oppmøte for hovedtrener og trenere'],
               ['hideEquipment', 'Vis materialforvaltere', 'Oppmøte for materialforvaltere'],
+              ['hideNumbers', 'Vis draktnummer', 'Nummer på spillerne. Av = bare en prikk i lagfargen'],
             ] as const
           ).map(([key, label, help]) => (
             <Toggle
