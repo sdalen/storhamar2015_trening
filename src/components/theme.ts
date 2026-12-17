@@ -17,15 +17,15 @@ export const TEAM_DOT: Record<MatchTeam, string> = {
 /** Om draktnummer skal vises på spillerne (Innstillinger → Visning). */
 export const ShowNumbersContext = createContext(true)
 
-/** Lagfarge-tone på spillerkort: stripe til venstre + svak toning mot høyre. */
+/** Kampdraktfarge som stripe til venstre på spillerkortet (ingen flatefarge, så det ikke forveksles med treningslaget). */
 const TEAM_TINT: Record<MatchTeam, string> = {
-  gul: 'before:bg-gold-400 bg-linear-to-r from-gold-400/25 to-transparent to-75%',
-  bla: 'before:bg-blue-600 bg-linear-to-r from-blue-500/15 to-transparent to-75%',
-  rod: 'before:bg-red-600 bg-linear-to-r from-red-500/15 to-transparent to-75%',
-  hvit: 'before:bg-slate-300 bg-linear-to-r from-slate-300/30 to-transparent to-75%',
+  gul: 'before:bg-gold-400',
+  bla: 'before:bg-blue-600',
+  rod: 'before:bg-red-600',
+  hvit: 'before:bg-slate-300',
 }
 
-/** Klasser som farger et spillerkort i lagfargen når draktnummer er skjult (ellers ingenting). */
+/** Klasser som gir et spillerkort en kampdraktstripe når draktnummer er skjult (ellers ingenting). */
 export function useTeamTint() {
   const showNumbers = useContext(ShowNumbersContext)
   return (team?: string) =>
